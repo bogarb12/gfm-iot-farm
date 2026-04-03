@@ -3,7 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-sans: var(--font-noto-sans-thai);
+  --font-sans: "SF Pro Display", "SF Pro Text", var(--font-noto-sans-thai), -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --color-emerald-50: #ecfdf5;
   --color-emerald-100: #d1fae5;
   --color-emerald-200: #a7f3d0;
@@ -17,100 +17,71 @@
 }
 
 :root {
-  --background: #f9fafb;
-  --foreground: #111827;
+  --background: #f2f2f7;
+  --foreground: #1c1c1e;
   --surface: #ffffff;
-  --surface-hover: #f3f4f6;
-  --border: #e5e7eb;
-  --muted: #6b7280;
+  --surface-hover: #f5f5f5;
+  --border: rgba(0,0,0,0.06);
+  --muted: #8e8e93;
   --accent: #059669;
   --accent-light: #d1fae5;
   --sidebar-width: 16rem;
-  --sidebar-collapsed-width: 4rem;
-  --header-height: 3.5rem;
+  --header-height: 3rem;
 }
 
 .dark {
-  --background: #0f172a;
-  --foreground: #f1f5f9;
-  --surface: #1e293b;
-  --surface-hover: #334155;
-  --border: #334155;
-  --muted: #94a3b8;
-  --accent: #10b981;
+  --background: #000000;
+  --foreground: #f5f5f7;
+  --surface: #1c1c1e;
+  --surface-hover: #2c2c2e;
+  --border: rgba(255,255,255,0.08);
+  --muted: #8e8e93;
+  --accent: #30d158;
   --accent-light: #064e3b;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-noto-sans-thai), sans-serif;
+  font-family: var(--font-noto-sans-thai), -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
 }
 
-/* Gauge widget base styles */
-.gauge {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+/* iOS-style cards */
+.ios-card {
+  background: var(--surface);
+  border-radius: 1rem;
+  overflow: hidden;
 }
 
-.gauge-ring {
-  fill: none;
-  stroke-linecap: round;
-  transition: stroke-dashoffset 0.6s ease;
+.dark .ios-card {
+  background: var(--surface);
 }
 
-.gauge-bg {
-  stroke: var(--border);
+/* iOS-style grouped section */
+.ios-section {
+  background: var(--surface);
+  border-radius: 0.75rem;
+  overflow: hidden;
 }
 
-.gauge-fill {
-  stroke: var(--accent);
+/* Hide scrollbar for carousel */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Remove default scrollbar globally on mobile */
+@media (max-width: 1023px) {
+  ::-webkit-scrollbar { display: none; }
+  body { scrollbar-width: none; }
 }
 
-.gauge-fill-warning {
-  stroke: #f59e0b;
-}
+/* Smooth momentum scrolling */
+.scroll-smooth { -webkit-overflow-scrolling: touch; }
 
-.gauge-fill-danger {
-  stroke: #ef4444;
-}
-
-.gauge-label {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 3px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--muted);
-}
-
-/* Hide scrollbar for carousel / horizontal scroll */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+/* Safe area for notched phones */
+@supports (padding-bottom: env(safe-area-inset-bottom)) {
+  .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
 }

@@ -1,14 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import {
-  motion,
-  useMotionValue,
-  useTransform,
-  useSpring,
-  animate,
-} from "framer-motion";
-import { getTHILevel, getTHIColor, getTHILabel } from "@/lib/thi-calculator";
+import { motion, useSpring, useMotionValue } from "framer-motion";
+import { getTHILevel } from "@/lib/thi-calculator";
+import type { THILevel } from "@/types";
 
 interface THIGaugeProps {
   value: number;
@@ -17,318 +12,141 @@ interface THIGaugeProps {
   humidity?: number;
 }
 
-/* ── constants ─────────────────────────────────────────── */
-const THI_MIN = 60;
-const THI_MAX = 95;
-const ARC_DEG = 270; // open at bottom
-const START_ANGLE = 135; // degrees from 12 o'clock (clockwise)
-const STROKE_WIDTH_RATIO = 0.1; // stroke as fraction of size
-
-/* zone boundaries mapped to 0-1 range */
-const zones = [
-  { end: 74, color: "#10b981" }, // emerald-500
-  { end: 79, color: "#eab308" }, // yellow-500
-  { end: 84, color: "#f97316" }, // orange-500
-  { end: 95, color: "#ef4444" }, // red-500
-];
-
-function thiToFraction(thi: number): number {
-  return Math.max(0, Math.min(1, (thi - THI_MIN) / (THI_MAX - THI_MIN)));
+interface StatusInfo {
+  emoji: string;
+  title: string;
+  desc: string;
+  action: string;
+  color: string;
+  bgFrom: string;
+  bgTo: string;
+  barColor: string;
 }
 
-function polarToCartesian(
-  cx: number,
-  cy: number,
-  r: number,
-  angleDeg: number,
-) {
-  const rad = ((angleDeg - 90) * Math.PI) / 180;
-  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
-}
-
-function describeArc(
-  cx: number,
-  cy: number,
-  r: number,
-  startDeg: number,
-  endDeg: number,
-): string {
-  const start = polarToCartesian(cx, cy, r, startDeg);
-  const end = polarToCartesian(cx, cy, r, endDeg);
-  const largeArc = endDeg - startDeg > 180 ? 1 : 0;
-  return `M ${start.x} ${start.y} A ${r} ${r} 0 ${largeArc} 1 ${end.x} ${end.y}`;
-}
-
-/* ── component ─────────────────────────────────────────── */
-export default function THIGauge({
-  value,
-  size = 180,
-  temperature,
-  humidity,
-}: THIGaugeProps) {
-  const level = getTHILevel(value);
-  const levelColor = getTHIColor(level);
-  const label = getTHILabel(level);
-
-  const strokeWidth = Math.round(size * STROKE_WIDTH_RATIO);
-  const radius = (size - strokeWidth) / 2;
-  const cx = size / 2;
-  const cy = size / 2;
-
-  /* arc length */
-  const circumference = 2 * Math.PI * radius;
-  const arcLength = (ARC_DEG / 360) * circumference;
-
-  /* animated fraction 0→target */
-  const fraction = thiToFraction(value);
-  const motionFraction = useMotionValue(0);
-  const springFraction = useSpring(motionFraction, {
-    stiffness: 60,
-    damping: 20,
-    mass: 1,
-  });
-
-  /* animated number for the center display */
-  const displayNumber = useMotionValue(0);
-  const springNumber = useSpring(displayNumber, {
-    stiffness: 60,
-    damping: 20,
-    mass: 1,
-  });
-
-  const displayText = useTransform(springNumber, (v) => v.toFixed(1));
-
-  /* drive animations when value changes */
-  const prevValue = useRef(value);
-  useEffect(() => {
-    motionFraction.set(fraction);
-    displayNumber.set(value);
-    prevValue.current = value;
-  }, [value, fraction, motionFraction, displayNumber]);
-
-  /* dashoffset transform: full arc → remaining */
-  const dashOffset = useTransform(
-    springFraction,
-    (f: number) => arcLength * (1 - f),
-  );
-
-  /* needle angle */
-  const needleAngle = useTransform(
-    springFraction,
-    (f: number) => START_ANGLE + ARC_DEG * f,
-  );
-
-  /* ── zone arcs (background reference colors) ─── */
-  const zoneArcs: { d: string; color: string }[] = [];
-  let prevFrac = 0;
-  for (const zone of zones) {
-    const endFrac = thiToFraction(zone.end);
-    const startDeg = START_ANGLE + ARC_DEG * prevFrac;
-    const endDeg = START_ANGLE + ARC_DEG * Math.min(endFrac, 1);
-    if (endDeg > startDeg) {
-      zoneArcs.push({
-        d: describeArc(cx, cy, radius, startDeg, endDeg),
-        color: zone.color,
-      });
-    }
-    prevFrac = endFrac;
+function getStatus(level: THILevel): StatusInfo {
+  switch (level) {
+    case "normal":
+      return {
+        emoji: "😊", title: "สภาพดี", desc: "ไก่สบาย ผลผลิตปกติ",
+        action: "ไม่ต้องดำเนินการ",
+        color: "#059669", bgFrom: "from-emerald-50", bgTo: "to-emerald-100 dark:from-emerald-950/40 dark:to-emerald-900/20",
+        barColor: "bg-emerald-500",
+      };
+    case "warning":
+      return {
+        emoji: "😰", title: "เริ่มร้อน", desc: "ไก่เริ่มเครียด ผลผลิตอาจลดลง",
+        action: "ตรวจสอบพัดลมและน้ำ",
+        color: "#ca8a04", bgFrom: "from-yellow-50", bgTo: "to-yellow-100 dark:from-yellow-950/40 dark:to-yellow-900/20",
+        barColor: "bg-yellow-500",
+      };
+    case "danger":
+      return {
+        emoji: "🔥", title: "ร้อนมาก", desc: "ไก่เครียดจากความร้อน ผลผลิตลดลง",
+        action: "เปิดพัดลมเต็มกำลัง + เพิ่มน้ำ",
+        color: "#ea580c", bgFrom: "from-orange-50", bgTo: "to-orange-100 dark:from-orange-950/40 dark:to-orange-900/20",
+        barColor: "bg-orange-500",
+      };
+    case "critical":
+      return {
+        emoji: "🚨", title: "อันตราย!", desc: "ไก่เสี่ยงตาย ต้องแก้ไขทันที",
+        action: "ระบายอากาศ + พ่นน้ำ ด่วน!",
+        color: "#dc2626", bgFrom: "from-red-50", bgTo: "to-red-100 dark:from-red-950/40 dark:to-red-900/20",
+        barColor: "bg-red-500",
+      };
   }
+}
 
-  /* font sizes relative to gauge size */
-  const valueFontSize = size * 0.22;
-  const labelFontSize = size * 0.09;
-  const subFontSize = size * 0.065;
+export default function THIGauge({ value, temperature, humidity }: THIGaugeProps) {
+  const level = getTHILevel(value);
+  const status = getStatus(level);
+
+  // Animated number
+  const numMv = useMotionValue(60);
+  const numSpring = useSpring(numMv, { stiffness: 50, damping: 18 });
+  const numRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => { numMv.set(value); }, [value, numMv]);
+  useEffect(() => {
+    const unsub = numSpring.on("change", (v) => { if (numRef.current) numRef.current.textContent = v.toFixed(1); });
+    return unsub;
+  }, [numSpring]);
+
+  // Bar position (0-100%)
+  const percent = Math.max(0, Math.min(100, ((value - 60) / 35) * 100));
 
   return (
-    <div
-      className="relative flex flex-col items-center"
-      style={{ width: size, height: "auto" }}
-    >
-      <svg
-        width={size}
-        height={size}
-        viewBox={`0 0 ${size} ${size}`}
-        className="overflow-visible"
-      >
-        <defs>
-          {/* gradient for the fill arc */}
-          <linearGradient id="thi-gauge-grad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#10b981" />
-            <stop offset="35%" stopColor="#eab308" />
-            <stop offset="65%" stopColor="#f97316" />
-            <stop offset="100%" stopColor="#ef4444" />
-          </linearGradient>
+    <div className={`w-full rounded-2xl bg-gradient-to-br ${status.bgFrom} ${status.bgTo} p-5`}>
 
-          {/* glow filter */}
-          <filter id="thi-glow">
-            <feGaussianBlur stdDeviation="3" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
+      {/* ━━━ Row 1: Emoji + Status + THI number ━━━ */}
+      <div className="flex items-center gap-3">
+        <span className="text-4xl">{status.emoji}</span>
+        <div className="flex-1">
+          <p className="text-lg font-bold" style={{ color: status.color }}>{status.title}</p>
+          <p className="text-xs text-zinc-600 dark:text-zinc-400">{status.desc}</p>
+        </div>
+        <div className="text-right">
+          <span ref={numRef} className="text-3xl font-extrabold" style={{ color: status.color }}>
+            {value.toFixed(1)}
+          </span>
+          <p className="text-[10px] text-zinc-400 -mt-0.5">ค่า THI</p>
+        </div>
+      </div>
 
-        {/* 1. Background track */}
-        <path
-          d={describeArc(cx, cy, radius, START_ANGLE, START_ANGLE + ARC_DEG)}
-          fill="none"
-          strokeWidth={strokeWidth}
-          strokeLinecap="round"
-          className="stroke-zinc-200 dark:stroke-zinc-700"
-        />
+      {/* ━━━ Row 2: Action recommendation ━━━ */}
+      <div className="mt-3 flex items-center gap-2 rounded-xl bg-white/70 dark:bg-zinc-800/70 px-3 py-2">
+        <svg className="w-4 h-4 shrink-0" style={{ color: status.color }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
+        </svg>
+        <p className="text-xs font-medium" style={{ color: status.color }}>{status.action}</p>
+      </div>
 
-        {/* 2. Zone color segments (thin, behind fill) */}
-        {zoneArcs.map((arc, i) => (
-          <path
-            key={i}
-            d={arc.d}
-            fill="none"
-            stroke={arc.color}
-            strokeWidth={strokeWidth * 0.35}
-            strokeLinecap="butt"
-            opacity={0.3}
+      {/* ━━━ Row 3: Visual bar ━━━ */}
+      <div className="mt-3">
+        <div className="relative">
+          <div className="flex h-2 w-full overflow-hidden rounded-full bg-zinc-200/60 dark:bg-zinc-700/40">
+            <div className="w-[40%] bg-emerald-400/40" />
+            <div className="w-[14%] bg-yellow-400/40" />
+            <div className="w-[14%] bg-orange-400/40" />
+            <div className="w-[32%] bg-red-400/40" />
+          </div>
+          <motion.div
+            className="absolute top-1/2 -translate-y-1/2 w-4 h-4 rounded-full border-2 border-white dark:border-zinc-900 shadow-md"
+            style={{ backgroundColor: status.color }}
+            animate={{ left: `calc(${percent}% - 8px)` }}
+            transition={{ type: "spring", stiffness: 50, damping: 18 }}
           />
-        ))}
+        </div>
+        <div className="flex justify-between mt-1 text-[9px] text-zinc-400">
+          <span>สบาย</span>
+          <span>เริ่มร้อน</span>
+          <span>ร้อนมาก</span>
+          <span>อันตราย</span>
+        </div>
+      </div>
 
-        {/* 3. Tick marks */}
-        {Array.from({ length: 8 }).map((_, i) => {
-          const angle = START_ANGLE + (ARC_DEG / 7) * i;
-          const inner = polarToCartesian(cx, cy, radius - strokeWidth * 0.7, angle);
-          const outer = polarToCartesian(cx, cy, radius + strokeWidth * 0.7, angle);
-          return (
-            <line
-              key={i}
-              x1={inner.x}
-              y1={inner.y}
-              x2={outer.x}
-              y2={outer.y}
-              strokeWidth={i % 2 === 0 ? 2 : 1}
-              className="stroke-zinc-300 dark:stroke-zinc-600"
-            />
-          );
-        })}
-
-        {/* 4. Animated fill arc */}
-        <motion.path
-          d={describeArc(cx, cy, radius, START_ANGLE, START_ANGLE + ARC_DEG)}
-          fill="none"
-          stroke="url(#thi-gauge-grad)"
-          strokeWidth={strokeWidth}
-          strokeLinecap="round"
-          strokeDasharray={`${arcLength} ${circumference}`}
-          style={{ strokeDashoffset: dashOffset }}
-          filter="url(#thi-glow)"
-        />
-
-        {/* 5. Needle */}
-        <motion.g style={{ rotate: needleAngle, transformOrigin: `${cx}px ${cy}px` }}>
-          <line
-            x1={cx}
-            y1={cy}
-            x2={cx}
-            y2={cy - radius + strokeWidth * 0.5}
-            stroke={levelColor}
-            strokeWidth={2.5}
-            strokeLinecap="round"
-          />
-        </motion.g>
-
-        {/* 6. Center dot */}
-        <circle
-          cx={cx}
-          cy={cy}
-          r={strokeWidth * 0.45}
-          className="fill-zinc-400 dark:fill-zinc-500"
-        />
-
-        {/* 7. Center text */}
-        <AnimatedNumber
-          motionValue={displayText}
-          x={cx}
-          y={cy + valueFontSize * 0.55}
-          fontSize={valueFontSize}
-          color={levelColor}
-        />
-
-        {/* 8. Label below number */}
-        <text
-          x={cx}
-          y={cy + valueFontSize * 0.55 + labelFontSize * 1.5}
-          textAnchor="middle"
-          fill={levelColor}
-          fontSize={labelFontSize}
-          fontWeight={600}
-          className="select-none"
-        >
-          {label}
-        </text>
-      </svg>
-
-      {/* Temperature & Humidity below gauge */}
-      {(temperature !== undefined || humidity !== undefined) && (
-        <div
-          className="flex gap-4 text-zinc-500 dark:text-zinc-400 -mt-2"
-          style={{ fontSize: subFontSize }}
-        >
-          {temperature !== undefined && (
-            <span>
-              <span className="text-zinc-400 dark:text-zinc-500">T </span>
-              <span className="font-medium text-zinc-700 dark:text-zinc-300">
-                {temperature.toFixed(1)}°C
-              </span>
-            </span>
+      {/* ━━━ Row 4: Temp + Humidity ━━━ */}
+      {(temperature != null || humidity != null) && (
+        <div className="grid grid-cols-2 gap-2 mt-3">
+          {temperature != null && (
+            <div className="rounded-xl bg-white/60 dark:bg-zinc-800/50 px-3 py-2 flex items-center gap-2">
+              <span className="text-base">🌡️</span>
+              <div>
+                <p className="text-sm font-bold text-zinc-800 dark:text-zinc-200">{temperature.toFixed(1)}°C</p>
+                <p className="text-[9px] text-zinc-400">อุณหภูมิ</p>
+              </div>
+            </div>
           )}
-          {humidity !== undefined && (
-            <span>
-              <span className="text-zinc-400 dark:text-zinc-500">RH </span>
-              <span className="font-medium text-zinc-700 dark:text-zinc-300">
-                {humidity.toFixed(1)}%
-              </span>
-            </span>
+          {humidity != null && (
+            <div className="rounded-xl bg-white/60 dark:bg-zinc-800/50 px-3 py-2 flex items-center gap-2">
+              <span className="text-base">💧</span>
+              <div>
+                <p className="text-sm font-bold text-zinc-800 dark:text-zinc-200">{humidity.toFixed(0)}%</p>
+                <p className="text-[9px] text-zinc-400">ความชื้น</p>
+              </div>
+            </div>
           )}
         </div>
       )}
     </div>
-  );
-}
-
-/* ── animated number display (reads from MotionValue) ─── */
-function AnimatedNumber({
-  motionValue,
-  x,
-  y,
-  fontSize,
-  color,
-}: {
-  motionValue: ReturnType<typeof useTransform<number, string>>;
-  x: number;
-  y: number;
-  fontSize: number;
-  color: string;
-}) {
-  const ref = useRef<SVGTextElement>(null);
-
-  useEffect(() => {
-    const unsubscribe = motionValue.on("change", (v) => {
-      if (ref.current) ref.current.textContent = v;
-    });
-    return unsubscribe;
-  }, [motionValue]);
-
-  return (
-    <text
-      ref={ref}
-      x={x}
-      y={y}
-      textAnchor="middle"
-      fill={color}
-      fontSize={fontSize}
-      fontWeight={700}
-      className="select-none"
-      style={{ fontVariantNumeric: "tabular-nums" }}
-    >
-      {motionValue.get()}
-    </text>
   );
 }

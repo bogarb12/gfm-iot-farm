@@ -94,8 +94,8 @@ export function BottomNav() {
   return (
     <nav
       className="fixed bottom-0 inset-x-0 z-50 lg:hidden
-        bg-white/90 dark:bg-zinc-900/90 backdrop-blur-xl
-        border-t border-zinc-200 dark:border-zinc-800"
+        bg-white/80 dark:bg-black/80 backdrop-blur-2xl backdrop-saturate-150
+        border-t border-black/5 dark:border-white/10"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <div className="flex items-end justify-around h-16 px-1">
