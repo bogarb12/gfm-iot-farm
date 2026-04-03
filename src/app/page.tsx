@@ -17,40 +17,102 @@ function getTHIStyle(level: string | null) {
   }
 }
 
-// ─── Mock Data ──────────────────────────────────────
-const MOCK_NODES: THINode[] = [
+// ─── Fallback Data (used while loading or if API fails) ─
+const FALLBACK_NODES: THINode[] = [
   { nodeId: 1, nodeName: "โรงเรือน A", thi: 80.1, level: "danger", temperature: 30.8, humidity: 68 },
   { nodeId: 2, nodeName: "โรงเรือน B", thi: 81.3, level: "danger", temperature: 31.5, humidity: 65 },
   { nodeId: 3, nodeName: "โรงเรือน C", thi: 78.5, level: "warning", temperature: 29.2, humidity: 71 },
   { nodeId: 4, nodeName: "โรงเรือน D", thi: null, level: null, temperature: 0, humidity: 0 },
   { nodeId: 5, nodeName: "โรงเรือน E", thi: 77.2, level: "warning", temperature: 28.8, humidity: 69 },
 ];
-const MOCK_SENSORS = [
+const FALLBACK_SENSORS = [
   { id: 1, online: true, temp: 30.8, rh: 68, power: 850, lux: 17 },
   { id: 2, online: true, temp: 31.5, rh: 65, power: 920, lux: 16 },
   { id: 3, online: true, temp: 29.2, rh: 71, power: 780, lux: 18 },
   { id: 4, online: false, temp: 0, rh: 0, power: 0, lux: 0 },
   { id: 5, online: true, temp: 28.8, rh: 69, power: 650, lux: 17 },
 ];
+const FALLBACK_AVG_THI = 79.3;
+const FALLBACK_AVG_LEVEL = "danger";
 
 export default function LandingPage() {
   const router = useRouter();
   const [showLogin, setShowLogin] = useState(false);
   const [farmName, setFarmName] = useState("GFM IoT Farm");
+  const [loading, setLoading] = useState(true);
+
+  // Sensor nodes from /api/nodes
+  const [sensors, setSensors] = useState(FALLBACK_SENSORS);
+  const [totalNodes, setTotalNodes] = useState(FALLBACK_SENSORS.length);
+
+  // THI data from /api/thi
+  const [thiNodes, setThiNodes] = useState<THINode[]>(FALLBACK_NODES);
+  const [avgTHI, setAvgTHI] = useState(FALLBACK_AVG_THI);
+  const [avgLevel, setAvgLevel] = useState<string | null>(FALLBACK_AVG_LEVEL);
 
   useEffect(() => {
-    fetch("/gfm-iot/api/farm").then(r => r.json()).then(d => {
-      if (d.farm_name) setFarmName(d.farm_name);
-    }).catch(() => {});
+    let cancelled = false;
+
+    async function fetchAll() {
+      const results = await Promise.allSettled([
+        fetch("/gfm-iot/api/farm").then(r => r.json()),
+        fetch("/gfm-iot/api/nodes").then(r => r.json()),
+        fetch("/gfm-iot/api/thi").then(r => r.json()),
+      ]);
+
+      if (cancelled) return;
+
+      // Farm info
+      if (results[0].status === "fulfilled" && results[0].value?.farm_name) {
+        setFarmName(results[0].value.farm_name);
+      }
+
+      // Nodes → sensor cards
+      if (results[1].status === "fulfilled" && Array.isArray(results[1].value) && results[1].value.length > 0) {
+        const nodesData = results[1].value;
+        setTotalNodes(nodesData.length);
+        setSensors(nodesData.map((n: { id: number; isOnline: boolean; currentTemp: number; currentHumidity: number; currentPower: number; currentLux: number }) => ({
+          id: n.id,
+          online: n.isOnline,
+          temp: n.currentTemp ?? 0,
+          rh: n.currentHumidity ?? 0,
+          power: n.currentPower ?? 0,
+          lux: n.currentLux ?? 0,
+        })));
+      }
+
+      // THI data
+      if (results[2].status === "fulfilled" && results[2].value) {
+        const thiData = results[2].value;
+        if (thiData.average) {
+          setAvgTHI(thiData.average.thi ?? FALLBACK_AVG_THI);
+          setAvgLevel(thiData.average.level ?? FALLBACK_AVG_LEVEL);
+        }
+        if (Array.isArray(thiData.nodes) && thiData.nodes.length > 0) {
+          setThiNodes(thiData.nodes.map((n: { nodeId: number; nodeName: string; thi: number | null; level: string | null; temperature: number; humidity: number }) => ({
+            nodeId: n.nodeId,
+            nodeName: n.nodeName,
+            thi: n.thi,
+            level: n.level,
+            temperature: n.temperature,
+            humidity: n.humidity,
+          })));
+        }
+      }
+
+      setLoading(false);
+    }
+
+    fetchAll();
+    return () => { cancelled = true; };
   }, []);
 
-  const online = MOCK_SENSORS.filter(n => n.online);
-  const avgTHI = 79.3;
-  const avgStyle = getTHIStyle("danger");
-  const avgTemp = +(online.reduce((s, n) => s + n.temp, 0) / online.length).toFixed(1);
-  const avgRH = +(online.reduce((s, n) => s + n.rh, 0) / online.length).toFixed(0);
+  const online = sensors.filter(n => n.online);
+  const avgStyle = getTHIStyle(avgLevel);
+  const avgTemp = online.length > 0 ? +(online.reduce((s, n) => s + n.temp, 0) / online.length).toFixed(1) : 0;
+  const avgRH = online.length > 0 ? +(online.reduce((s, n) => s + n.rh, 0) / online.length).toFixed(0) : 0;
   const totalPower = online.reduce((s, n) => s + n.power, 0);
-  const avgLux = +(online.reduce((s, n) => s + n.lux, 0) / online.length).toFixed(0);
+  const avgLux = online.length > 0 ? +(online.reduce((s, n) => s + n.lux, 0) / online.length).toFixed(0) : 0;
 
   return (
     <div className="min-h-full bg-zinc-50 dark:bg-zinc-950">
@@ -77,7 +139,19 @@ export default function LandingPage() {
       </header>
 
       <main className="max-w-lg mx-auto px-4 py-5 space-y-4 pb-24">
+        {/* ━━━ Loading Spinner ━━━ */}
+        {loading && (
+          <div className="flex flex-col items-center justify-center py-12 gap-3">
+            <svg className="animate-spin h-8 w-8 text-emerald-600" fill="none" viewBox="0 0 24 24">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+            </svg>
+            <p className="text-xs text-zinc-400">กำลังโหลดข้อมูลฟาร์ม...</p>
+          </div>
+        )}
+
         {/* ━━━ THI Overview ━━━ */}
+        {!loading && (
         <div className={`rounded-2xl bg-gradient-to-br ${avgStyle.gradient} p-5`}>
           <div className="flex items-start justify-between">
             <div>
@@ -93,7 +167,7 @@ export default function LandingPage() {
             </div>
             <div className="inline-flex items-center gap-1 rounded-full bg-white/60 dark:bg-zinc-800/60 px-2.5 py-1 text-xs text-zinc-600 dark:text-zinc-300">
               <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              {online.length}/{MOCK_SENSORS.length} online
+              {online.length}/{totalNodes} online
             </div>
           </div>
           <div className="mt-4">
@@ -105,20 +179,24 @@ export default function LandingPage() {
             </div>
           </div>
         </div>
+        )}
 
         {/* ━━━ Sensor 2x2 ━━━ */}
+        {!loading && (
         <div className="grid grid-cols-2 gap-3">
           <SensorCard icon={<TempIcon />} label="อุณหภูมิเฉลี่ย" value={`${avgTemp}°C`} status={avgTemp >= 20 && avgTemp <= 27 ? "good" : "warn"} range="เหมาะสม 24-27°C" />
           <SensorCard icon={<DropIcon />} label="ความชื้นเฉลี่ย" value={`${avgRH}%`} status={avgRH >= 60 && avgRH <= 70 ? "good" : "warn"} range="เหมาะสม 60-70%" />
-          <SensorCard icon={<BoltIcon />} label="กำลังไฟรวม" value={`${totalPower.toLocaleString()} W`} status="neutral" range="5 โรงเรือน" />
+          <SensorCard icon={<BoltIcon />} label="กำลังไฟรวม" value={`${totalPower.toLocaleString()} W`} status="neutral" range={`${totalNodes} โรงเรือน`} />
           <SensorCard icon={<LightIcon />} label="แสงเฉลี่ย" value={`${avgLux} Lux`} status={avgLux >= 15 && avgLux <= 20 ? "good" : "warn"} range="เหมาะสม 15-20 Lux" />
         </div>
+        )}
 
         {/* ━━━ Node Cards ━━━ */}
+        {!loading && (
         <div>
           <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-3">โรงเรือนทั้งหมด</h2>
           <div className="space-y-2.5">
-            {MOCK_NODES.map((node) => {
+            {thiNodes.map((node) => {
               const style = getTHIStyle(node.level);
               const isOnline = node.thi !== null;
               return (
@@ -144,6 +222,7 @@ export default function LandingPage() {
             })}
           </div>
         </div>
+        )}
 
         {/* ━━━ Info ━━━ */}
         <div className="rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 p-4">

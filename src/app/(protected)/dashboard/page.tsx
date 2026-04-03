@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   LineChart,
   Line,
@@ -11,23 +11,44 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-// ─── Mock Data ──────────────────────────────────────
-const NODES = [
-  { id: 1, name: "โรงเรือน A", online: true, temp: 30.8, rh: 68, thi: 80.1, thiLevel: "danger" as const, power: 850, lux: 17, eggs: 430, birds: 500, rate: 86.0 },
-  { id: 2, name: "โรงเรือน B", online: true, temp: 31.5, rh: 65, thi: 81.3, thiLevel: "danger" as const, power: 920, lux: 16, eggs: 340, birds: 400, rate: 85.0 },
-  { id: 3, name: "โรงเรือน C", online: true, temp: 29.2, rh: 71, thi: 78.5, thiLevel: "warning" as const, power: 780, lux: 18, eggs: 528, birds: 600, rate: 88.0 },
-  { id: 4, name: "โรงเรือน D", online: false, temp: 32.2, rh: 62, thi: 82.8, thiLevel: "danger" as const, power: 0, lux: 0, eggs: 280, birds: 350, rate: 80.0 },
-  { id: 5, name: "โรงเรือน E", online: true, temp: 28.8, rh: 69, thi: 77.2, thiLevel: "warning" as const, power: 650, lux: 17, eggs: 400, birds: 450, rate: 88.9 },
-];
+// ─── Types ──────────────────────────────────────────
+interface NodeData {
+  id: number;
+  name: string;
+  online: boolean;
+  temp: number;
+  rh: number;
+  thi: number;
+  thiLevel: string;
+  power: number;
+  lux: number;
+  eggs: number;
+  birds: number;
+  rate: number;
+}
 
-const avgTHI = +(NODES.reduce((s, n) => s + n.thi, 0) / NODES.length).toFixed(1);
-const avgTemp = +(NODES.filter(n => n.online).reduce((s, n) => s + n.temp, 0) / NODES.filter(n => n.online).length).toFixed(1);
-const avgRH = +(NODES.filter(n => n.online).reduce((s, n) => s + n.rh, 0) / NODES.filter(n => n.online).length).toFixed(0);
-const totalEggs = NODES.reduce((s, n) => s + n.eggs, 0);
-const totalBirds = NODES.reduce((s, n) => s + n.birds, 0);
-const avgRate = +((totalEggs / totalBirds) * 100).toFixed(1);
-const totalKwh = 156.4;
-const costToday = 524;
+interface AlertData {
+  id: number;
+  nodeName: string;
+  metricType: string;
+  actualValue: number;
+  severity: "critical" | "warning" | "info";
+  createdAt: string;
+}
+
+interface DashboardData {
+  nodes: NodeData[];
+  avgTHI: number;
+  avgTemp: number;
+  avgRH: number;
+  totalEggs: number;
+  avgRate: number;
+  totalKwh: number;
+  costToday: number;
+  alerts: AlertData[];
+  onlineCount: number;
+  totalNodes: number;
+}
 
 function getTHIInfo(thi: number) {
   if (thi < 74) return { level: "ปกติ", color: "text-emerald-600", bg: "bg-emerald-500", ring: "ring-emerald-500/20", bgCard: "from-emerald-50 to-emerald-100 dark:from-emerald-950/40 dark:to-emerald-900/20" };
@@ -45,11 +66,174 @@ function spark() {
 }
 const sparkData = spark();
 
+// ─── Helper: format relative time for alerts ────────
+function formatRelativeTime(dateStr: string): string {
+  const now = new Date();
+  const date = new Date(dateStr);
+  const diffMs = now.getTime() - date.getTime();
+  const diffMin = Math.floor(diffMs / 60000);
+  if (diffMin < 1) return "เมื่อสักครู่";
+  if (diffMin < 60) return `${diffMin} นาทีที่แล้ว`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr} ชม.`;
+  const diffDay = Math.floor(diffHr / 24);
+  return `${diffDay} วันที่แล้ว`;
+}
+
+// ─── Helper: safe JSON fetch ────────────────────────
+async function safeFetch<T>(url: string): Promise<T | null> {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
 // ─── Page ───────────────────────────────────────────
 export default function Home() {
   const [expandedNode, setExpandedNode] = useState<number | null>(null);
-  const thiInfo = getTHIInfo(avgTHI);
-  const onlineCount = NODES.filter(n => n.online).length;
+  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<DashboardData>({
+    nodes: [],
+    avgTHI: 0,
+    avgTemp: 0,
+    avgRH: 0,
+    totalEggs: 0,
+    avgRate: 0,
+    totalKwh: 0,
+    costToday: 0,
+    alerts: [],
+    onlineCount: 0,
+    totalNodes: 0,
+  });
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadDashboard() {
+      setLoading(true);
+      setError(false);
+
+      const [nodesRaw, thiRaw, productionRaw, costRaw, alertsRaw] = await Promise.all([
+        safeFetch<any[]>("/gfm-iot/api/nodes"),
+        safeFetch<{ average: { thi: number; level: string }; nodes: any[] }>("/gfm-iot/api/thi"),
+        safeFetch<any[]>("/gfm-iot/api/production?days=7"),
+        safeFetch<{ current: { kwh: number; costBaht: number }; changePercent: number; nodes: any[] }>("/gfm-iot/api/cost?period=today"),
+        safeFetch<AlertData[]>("/gfm-iot/api/alerts?limit=5&unread=true"),
+      ]);
+
+      if (cancelled) return;
+
+      // --- Nodes ---
+      const nodes: NodeData[] = (nodesRaw ?? []).map((n: any) => ({
+        id: n.id,
+        name: n.nodeName ?? `Node ${n.id}`,
+        online: !!n.isOnline,
+        temp: n.currentTemp ?? 0,
+        rh: n.currentHumidity ?? 0,
+        thi: 0, // will be filled from THI data
+        thiLevel: "normal",
+        power: n.currentPower ?? 0,
+        lux: n.currentLux ?? 0,
+        eggs: 0,
+        birds: n.nodeProfile?.capacityBirds ?? 0,
+        rate: 0,
+      }));
+
+      // --- THI ---
+      const avgTHI = thiRaw?.average?.thi ?? 0;
+      if (thiRaw?.nodes) {
+        for (const tn of thiRaw.nodes) {
+          const node = nodes.find((n) => n.id === tn.nodeId || n.id === tn.id);
+          if (node) {
+            node.thi = tn.thi ?? 0;
+            node.thiLevel = tn.level ?? "normal";
+          }
+        }
+      }
+
+      // --- Avg Temp / RH from online nodes ---
+      const onlineNodes = nodes.filter((n) => n.online);
+      const onlineCount = onlineNodes.length;
+      const avgTemp = onlineNodes.length > 0
+        ? +(onlineNodes.reduce((s, n) => s + n.temp, 0) / onlineNodes.length).toFixed(1)
+        : 0;
+      const avgRH = onlineNodes.length > 0
+        ? +(onlineNodes.reduce((s, n) => s + n.rh, 0) / onlineNodes.length).toFixed(0)
+        : 0;
+
+      // --- Production (today's records) ---
+      const today = new Date().toISOString().slice(0, 10);
+      const todayProduction = (productionRaw ?? []).filter((p: any) => {
+        const rd = p.recordDate ? p.recordDate.slice(0, 10) : "";
+        return rd === today;
+      });
+      for (const p of todayProduction) {
+        const node = nodes.find((n) => n.id === p.nodeId);
+        if (node) {
+          node.eggs = p.eggsCollected ?? 0;
+          node.birds = p.totalBirds ?? node.birds;
+          node.rate = p.productionRate ?? 0;
+        }
+      }
+      const totalEggs = nodes.reduce((s, n) => s + n.eggs, 0);
+      const totalBirds = nodes.reduce((s, n) => s + n.birds, 0);
+      const avgRate = totalBirds > 0 ? +((totalEggs / totalBirds) * 100).toFixed(1) : 0;
+
+      // --- Cost ---
+      const totalKwh = costRaw?.current?.kwh ?? 0;
+      const costToday = costRaw?.current?.costBaht ?? 0;
+
+      // --- Alerts ---
+      const alerts: AlertData[] = (alertsRaw ?? []).map((a: any) => ({
+        id: a.id,
+        nodeName: a.nodeName ?? "",
+        metricType: a.metricType ?? "",
+        actualValue: a.actualValue ?? 0,
+        severity: (a.severity === "critical" || a.severity === "warning" || a.severity === "info") ? a.severity : "info",
+        createdAt: a.createdAt ?? "",
+      }));
+
+      // Check if ALL apis failed
+      const allFailed = !nodesRaw && !thiRaw && !productionRaw && !costRaw && !alertsRaw;
+
+      setData({
+        nodes,
+        avgTHI,
+        avgTemp,
+        avgRH,
+        totalEggs,
+        avgRate,
+        totalKwh,
+        costToday,
+        alerts,
+        onlineCount,
+        totalNodes: nodes.length,
+      });
+      setError(allFailed);
+      setLoading(false);
+    }
+
+    loadDashboard();
+    return () => { cancelled = true; };
+  }, []);
+
+  const thiInfo = getTHIInfo(data.avgTHI);
+
+  // ─── Loading State ──────────────────────────────────
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[50vh]">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-10 w-10 animate-spin rounded-full border-4 border-emerald-200 border-t-emerald-600" />
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">กำลังโหลดข้อมูลฟาร์ม...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4 pb-24 lg:pb-6">
@@ -62,7 +246,7 @@ export default function Home() {
             </p>
             <div className="mt-2 flex items-baseline gap-2">
               <span className={`text-5xl font-extrabold tracking-tight ${thiInfo.color}`}>
-                {avgTHI}
+                {data.avgTHI || "—"}
               </span>
               <span className="text-lg text-zinc-400">THI</span>
             </div>
@@ -71,7 +255,7 @@ export default function Home() {
                 {thiInfo.level}
               </span>
               <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                {avgTemp}°C / {avgRH}%RH
+                {data.avgTemp ? `${data.avgTemp}°C` : "—"} / {data.avgRH ? `${data.avgRH}%RH` : "—"}
               </span>
             </div>
           </div>
@@ -108,30 +292,30 @@ export default function Home() {
         <QuickStat
           icon={<EggIcon />}
           label="อัตราไข่วันนี้"
-          value={`${avgRate}%`}
-          sub={`${totalEggs.toLocaleString()} ฟอง`}
+          value={data.avgRate ? `${data.avgRate}%` : "—"}
+          sub={data.totalEggs ? `${data.totalEggs.toLocaleString()} ฟอง` : "— ฟอง"}
           accent="text-emerald-600 dark:text-emerald-400"
         />
         <QuickStat
           icon={<BoltIcon />}
           label="พลังงาน"
-          value={`${totalKwh} kWh`}
-          sub={`~฿${costToday}`}
+          value={data.totalKwh ? `${data.totalKwh} kWh` : "—"}
+          sub={data.costToday ? `~฿${data.costToday}` : "—"}
           accent="text-amber-600 dark:text-amber-400"
         />
         <QuickStat
           icon={<ThermIcon />}
           label="อุณหภูมิ"
-          value={`${avgTemp}°C`}
+          value={data.avgTemp ? `${data.avgTemp}°C` : "—"}
           sub="เหมาะสม 24-27°C"
-          accent={avgTemp > 27 ? "text-orange-600 dark:text-orange-400" : "text-emerald-600 dark:text-emerald-400"}
+          accent={data.avgTemp > 27 ? "text-orange-600 dark:text-orange-400" : "text-emerald-600 dark:text-emerald-400"}
         />
         <QuickStat
           icon={<DropIcon />}
           label="ความชื้น"
-          value={`${avgRH}%`}
+          value={data.avgRH ? `${data.avgRH}%` : "—"}
           sub="เหมาะสม 60-70%"
-          accent={avgRH >= 60 && avgRH <= 70 ? "text-emerald-600 dark:text-emerald-400" : "text-yellow-600 dark:text-yellow-400"}
+          accent={data.avgRH >= 60 && data.avgRH <= 70 ? "text-emerald-600 dark:text-emerald-400" : "text-yellow-600 dark:text-yellow-400"}
         />
       </div>
 
@@ -141,7 +325,7 @@ export default function Home() {
           <h2 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
             โรงเรือน
             <span className="ml-2 text-xs font-normal text-zinc-400">
-              {onlineCount}/{NODES.length} ออนไลน์
+              {data.onlineCount}/{data.totalNodes} ออนไลน์
             </span>
           </h2>
           <Link href="/nodes/1" className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline">
@@ -150,7 +334,7 @@ export default function Home() {
         </div>
 
         <div className="space-y-2">
-          {NODES.map((node) => {
+          {data.nodes.map((node) => {
             const info = getTHIInfo(node.thi);
             const expanded = expandedNode === node.id;
             return (
@@ -249,9 +433,18 @@ export default function Home() {
           </Link>
         </div>
         <div className="space-y-2">
-          <AlertRow severity="critical" text="โรงเรือน D — THI 82.8 (อันตราย)" time="5 นาทีที่แล้ว" />
-          <AlertRow severity="warning" text="โรงเรือน A — อุณหภูมิ 30.8°C เกินเกณฑ์" time="12 นาทีที่แล้ว" />
-          <AlertRow severity="info" text="โรงเรือน D กลับมาออฟไลน์" time="1 ชม." />
+          {data.alerts.length > 0 ? (
+            data.alerts.map((alert) => (
+              <AlertRow
+                key={alert.id}
+                severity={alert.severity}
+                text={`${alert.nodeName} — ${alert.metricType} ${alert.actualValue}`}
+                time={formatRelativeTime(alert.createdAt)}
+              />
+            ))
+          ) : (
+            <p className="text-xs text-zinc-400">ไม่มีการแจ้งเตือน</p>
+          )}
         </div>
       </div>
 
@@ -267,7 +460,7 @@ export default function Home() {
           </div>
           <div>
             <p className="text-blue-500">Nodes ออนไลน์</p>
-            <p className="font-medium text-blue-700 dark:text-blue-300">{onlineCount}/5 ({((onlineCount/5)*100).toFixed(0)}%)</p>
+            <p className="font-medium text-blue-700 dark:text-blue-300">{data.onlineCount}/{data.totalNodes} ({data.totalNodes > 0 ? ((data.onlineCount/data.totalNodes)*100).toFixed(0) : 0}%)</p>
           </div>
           <div>
             <p className="text-blue-500">ผลผลิตกรอกแล้ว</p>
