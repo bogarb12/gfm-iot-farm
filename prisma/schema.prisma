@@ -1,0 +1,287 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ─── Users ───────────────────────────────────────────
+model User {
+  id           Int      @id @default(autoincrement())
+  username     String   @unique @db.VarChar(50)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  displayName  String   @map("display_name") @db.VarChar(100)
+  role         UserRole @default(viewer)
+  lineToken    String?  @map("line_token") @db.VarChar(255)
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  productionRecords  ProductionRecord[]
+  calibrations       SensorCalibration[]
+  confoundingEvents  ConfoundingEvent[]
+  tariffUpdates      ElectricityTariff[]
+
+  @@map("users")
+}
+
+enum UserRole {
+  admin
+  viewer
+}
+
+// ─── Nodes ───────────────────────────────────────────
+model Node {
+  id          Int      @id @default(autoincrement())
+  nodeName    String   @map("node_name") @db.VarChar(50)
+  location    String?  @db.VarChar(100)
+  description String?  @db.Text
+  isActive    Boolean  @default(true) @map("is_active")
+  lastSeenAt  DateTime? @map("last_seen_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  energyReadings      EnergyReading[]
+  environmentReadings EnvironmentReading[]
+  lightReadings       LightReading[]
+  alertThresholds     AlertThreshold[]
+  alerts              Alert[]
+  productionRecords   ProductionRecord[]
+  nodeProfile         NodeProfile?
+  calibrations        SensorCalibration[]
+  confoundingEvents   ConfoundingEvent[]
+
+  @@map("nodes")
+}
+
+// ─── Energy Readings (SCT-013-030) ───────────────────
+model EnergyReading {
+  id          BigInt   @id @default(autoincrement())
+  nodeId      Int      @map("node_id")
+  currentAmps Decimal  @map("current_amps") @db.Decimal(8, 3)
+  powerWatts  Decimal  @map("power_watts") @db.Decimal(10, 2)
+  energyKwh   Decimal  @map("energy_kwh") @db.Decimal(12, 4)
+  voltage     Decimal  @default(220) @db.Decimal(6, 2)
+  recordedAt  DateTime @map("recorded_at")
+
+  node Node @relation(fields: [nodeId], references: [id])
+
+  @@index([recordedAt])
+  @@index([nodeId, recordedAt])
+  @@map("energy_readings")
+}
+
+// ─── Environment Readings (DHT22) ────────────────────
+model EnvironmentReading {
+  id          BigInt   @id @default(autoincrement())
+  nodeId      Int      @map("node_id")
+  temperature Decimal  @db.Decimal(5, 2)
+  humidity    Decimal  @db.Decimal(5, 2)
+  heatIndex   Decimal? @map("heat_index") @db.Decimal(5, 2)
+  recordedAt  DateTime @map("recorded_at")
+
+  node Node @relation(fields: [nodeId], references: [id])
+
+  @@index([recordedAt])
+  @@index([nodeId, recordedAt])
+  @@map("environment_readings")
+}
+
+// ─── Light Readings (BH1750) ─────────────────────────
+model LightReading {
+  id         BigInt   @id @default(autoincrement())
+  nodeId     Int      @map("node_id")
+  lux        Decimal  @db.Decimal(10, 2)
+  recordedAt DateTime @map("recorded_at")
+
+  node Node @relation(fields: [nodeId], references: [id])
+
+  @@index([recordedAt])
+  @@index([nodeId, recordedAt])
+  @@map("light_readings")
+}
+
+// ─── Alert Thresholds ────────────────────────────────
+model AlertThreshold {
+  id         Int         @id @default(autoincrement())
+  nodeId     Int?        @map("node_id")
+  metricName MetricName  @map("metric_name")
+  minValue   Decimal?    @map("min_value") @db.Decimal(10, 2)
+  maxValue   Decimal?    @map("max_value") @db.Decimal(10, 2)
+  isActive   Boolean     @default(true) @map("is_active")
+
+  node Node? @relation(fields: [nodeId], references: [id])
+
+  @@map("alert_thresholds")
+}
+
+enum MetricName {
+  temperature
+  humidity
+  power_watts
+  lux
+  thi
+}
+
+// ─── Alerts ──────────────────────────────────────────
+model Alert {
+  id             BigInt        @id @default(autoincrement())
+  nodeId         Int           @map("node_id")
+  metricType     String        @map("metric_type") @db.VarChar(30)
+  thresholdValue Decimal       @map("threshold_value") @db.Decimal(10, 2)
+  actualValue    Decimal       @map("actual_value") @db.Decimal(10, 2)
+  severity       AlertSeverity
+  isRead         Boolean       @default(false) @map("is_read")
+  createdAt      DateTime      @default(now()) @map("created_at")
+
+  node Node @relation(fields: [nodeId], references: [id])
+
+  @@index([createdAt])
+  @@map("alerts")
+}
+
+enum AlertSeverity {
+  warning
+  critical
+}
+
+// ─── Production Records ──────────────────────────────
+model ProductionRecord {
+  id            BigInt   @id @default(autoincrement())
+  nodeId        Int      @map("node_id")
+  recordDate    DateTime @map("record_date") @db.Date
+  totalBirds    Int      @map("total_birds")
+  eggsCollected Int      @map("eggs_collected")
+  brokenEggs    Int      @default(0) @map("broken_eggs")
+  deadBirds     Int      @default(0) @map("dead_birds")
+  feedKg        Decimal? @map("feed_kg") @db.Decimal(8, 2)
+  waterLiters   Decimal? @map("water_liters") @db.Decimal(10, 2)
+  notes         String?  @db.Text
+  recordedBy    Int?     @map("recorded_by")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  node Node  @relation(fields: [nodeId], references: [id])
+  user User? @relation(fields: [recordedBy], references: [id])
+
+  @@unique([nodeId, recordDate])
+  @@index([recordDate])
+  @@map("production_records")
+}
+
+// ─── Node Profiles ───────────────────────────────────
+model NodeProfile {
+  id               Int        @id @default(autoincrement())
+  nodeId           Int        @unique @map("node_id")
+  floorAreaM2      Decimal?   @map("floor_area_m2") @db.Decimal(8, 2)
+  capacityBirds    Int?       @map("capacity_birds")
+  ventilationType  String?    @map("ventilation_type") @db.VarChar(50)
+  lightProgram     String     @default("16L:8D") @map("light_program") @db.VarChar(20)
+  lightOnTime      String     @default("04:00") @map("light_on_time") @db.VarChar(5)
+  lightOffTime     String     @default("20:00") @map("light_off_time") @db.VarChar(5)
+  groupType        GroupType  @default(observation) @map("group_type")
+  intervention     String?    @db.Text
+  birdBreed        String?    @map("bird_breed") @db.VarChar(50)
+  birdAgeWeeks     Int?       @map("bird_age_weeks")
+
+  node Node @relation(fields: [nodeId], references: [id])
+
+  @@map("node_profiles")
+}
+
+enum GroupType {
+  control
+  treatment
+  observation
+}
+
+// ─── Research Periods ────────────────────────────────
+model ResearchPeriod {
+  id         Int      @id @default(autoincrement())
+  periodName String   @map("period_name") @db.VarChar(50)
+  startDate  DateTime @map("start_date") @db.Date
+  endDate    DateTime @map("end_date") @db.Date
+  isActive   Boolean  @default(false) @map("is_active")
+  notes      String?  @db.Text
+
+  @@map("research_periods")
+}
+
+// ─── Sensor Calibrations ─────────────────────────────
+model SensorCalibration {
+  id                  Int        @id @default(autoincrement())
+  nodeId              Int        @map("node_id")
+  sensorType          SensorType @map("sensor_type")
+  calibrationDate     DateTime   @map("calibration_date") @db.Date
+  referenceInstrument String?    @map("reference_instrument") @db.VarChar(100)
+  offsetValue         Decimal?   @map("offset_value") @db.Decimal(6, 3)
+  notes               String?    @db.Text
+  calibratedBy        Int?       @map("calibrated_by")
+
+  node Node  @relation(fields: [nodeId], references: [id])
+  user User? @relation(fields: [calibratedBy], references: [id])
+
+  @@map("sensor_calibrations")
+}
+
+enum SensorType {
+  dht22
+  bh1750
+  sct013
+}
+
+// ─── Confounding Events ──────────────────────────────
+model ConfoundingEvent {
+  id          Int       @id @default(autoincrement())
+  nodeId      Int?      @map("node_id")
+  eventDate   DateTime  @map("event_date") @db.Date
+  eventType   EventType @map("event_type")
+  description String?   @db.Text
+  recordedBy  Int?      @map("recorded_by")
+
+  node Node? @relation(fields: [nodeId], references: [id])
+  user User? @relation(fields: [recordedBy], references: [id])
+
+  @@map("confounding_events")
+}
+
+enum EventType {
+  power_outage
+  storm
+  disease
+  vaccination
+  feed_change
+  other
+}
+
+// ─── Electricity Tariffs ─────────────────────────────
+model ElectricityTariff {
+  id            Int        @id @default(autoincrement())
+  tariffType    TariffType @map("tariff_type")
+  tierName      String?    @map("tier_name") @db.VarChar(50)
+  ratePerUnit   Decimal    @map("rate_per_unit") @db.Decimal(10, 4)
+  effectiveFrom DateTime   @map("effective_from") @db.Date
+  effectiveTo   DateTime?  @map("effective_to") @db.Date
+  sourceName    String?    @map("source_name") @db.VarChar(100)
+  sourceUrl     String?    @map("source_url") @db.VarChar(255)
+  updatedAt     DateTime   @updatedAt @map("updated_at")
+  updatedBy     Int?       @map("updated_by")
+
+  user User? @relation(fields: [updatedBy], references: [id])
+
+  @@map("electricity_tariffs")
+}
+
+enum TariffType {
+  base_tier
+  ft
+  service_charge
+}
+
+// ─── Farm Settings ───────────────────────────────────
+model FarmSetting {
+  id          Int      @id @default(autoincrement())
+  key         String   @unique @db.VarChar(50)
+  value       String   @db.Text
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("farm_settings")
+}
