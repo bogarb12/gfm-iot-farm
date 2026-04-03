@@ -2,6 +2,7 @@
 
 import { useState, useEffect, FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { User, Thermometer, Droplets, Zap, Lightbulb, X } from "lucide-react";
 
 interface THINode {
   nodeId: number; nodeName: string; thi: number | null; level: string | null; temperature: number; humidity: number;

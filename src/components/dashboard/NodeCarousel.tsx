@@ -2,6 +2,7 @@
 
 import { useRef, useState, useCallback, useEffect } from "react";
 import Link from "next/link";
+import { ChevronRight, Thermometer, Droplets, Zap, Egg } from "lucide-react";
 
 interface NodeCardData {
   id: number;
@@ -182,10 +183,10 @@ function NodeCard({ node }: { node: NodeCardData }) {
 
       {/* 2x2 grid */}
       <div className="mt-4 grid grid-cols-2 gap-2.5">
-        <MiniStat label="อุณหภูมิ" value={`${node.temp.toFixed(1)}°C`} />
-        <MiniStat label="ความชื้น" value={`${node.rh.toFixed(1)}%`} />
-        <MiniStat label="พลังงาน" value={`${node.power.toFixed(0)} W`} />
-        <MiniStat label="ผลผลิต" value={`${node.rate.toFixed(1)}%`} />
+        <MiniStat icon={<Thermometer className="h-3.5 w-3.5 text-zinc-400" />} label="อุณหภูมิ" value={`${node.temp.toFixed(1)}°C`} />
+        <MiniStat icon={<Droplets className="h-3.5 w-3.5 text-zinc-400" />} label="ความชื้น" value={`${node.rh.toFixed(1)}%`} />
+        <MiniStat icon={<Zap className="h-3.5 w-3.5 text-zinc-400" />} label="พลังงาน" value={`${node.power.toFixed(0)} W`} />
+        <MiniStat icon={<Egg className="h-3.5 w-3.5 text-zinc-400" />} label="ผลผลิต" value={`${node.rate.toFixed(1)}%`} />
       </div>
 
       {/* CTA button */}
@@ -194,18 +195,7 @@ function NodeCard({ node }: { node: NodeCardData }) {
         className="mt-4 flex w-full items-center justify-center gap-1 rounded-xl bg-white/70 px-3 py-2 text-sm font-medium text-zinc-700 backdrop-blur transition-colors hover:bg-white dark:bg-zinc-800/60 dark:text-zinc-200 dark:hover:bg-zinc-800"
       >
         ดูรายละเอียด
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 20 20"
-          fill="currentColor"
-          className="h-4 w-4"
-        >
-          <path
-            fillRule="evenodd"
-            d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
-            clipRule="evenodd"
-          />
-        </svg>
+        <ChevronRight className="h-4 w-4" />
       </Link>
     </div>
   );
@@ -213,10 +203,11 @@ function NodeCard({ node }: { node: NodeCardData }) {
 
 /* ---------- Mini stat cell ---------- */
 
-function MiniStat({ label, value }: { label: string; value: string }) {
+function MiniStat({ icon, label, value }: { icon?: React.ReactNode; label: string; value: string }) {
   return (
     <div className="rounded-lg bg-white/50 px-3 py-2 dark:bg-zinc-800/40">
-      <span className="block text-[11px] text-zinc-500 dark:text-zinc-400">
+      <span className="flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+        {icon}
         {label}
       </span>
       <span className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">

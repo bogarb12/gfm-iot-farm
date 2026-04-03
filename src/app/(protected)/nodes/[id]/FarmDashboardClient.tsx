@@ -6,6 +6,7 @@ import {
   LineChart, Line, BarChart, Bar, AreaChart, Area,
   XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
 } from "recharts";
+import { Thermometer, Droplets, Lightbulb, Zap, Coins, ClipboardPlus, BarChart3, ChevronLeft } from "lucide-react";
 
 // ─── Types ──────────────────────────────────────────
 interface HourlyData { h: string; temp: number; rh: number; thi: number; power: number; lux: number; }
@@ -157,7 +158,7 @@ export default function FarmDashboardClient({ nodeId }: { nodeId: number }) {
       {/* ━━━ Header ━━━ */}
       <div className="flex items-center gap-3">
         <Link href="/dashboard" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-600 active:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+          <ChevronLeft size={18} />
         </Link>
         <div className="flex-1 min-w-0">
           <h1 className="text-lg font-bold text-zinc-900 dark:text-zinc-100 truncate">{node.nodeName}</h1>
@@ -188,15 +189,15 @@ export default function FarmDashboardClient({ nodeId }: { nodeId: number }) {
 
       {/* ━━━ KPI Row 2 ━━━ */}
       <div className="grid grid-cols-3 gap-3">
-        <MiniKPI icon={<TempIcon />} label="อุณหภูมิ" value={latest.temp > 0 ? `${latest.temp}°C` : "—"} status={latest.temp >= 20 && latest.temp <= 27 ? "good" : latest.temp <= 30 ? "warn" : "bad"} target="24-27°C" />
-        <MiniKPI icon={<DropIcon />} label="ความชื้น" value={latest.rh > 0 ? `${latest.rh}%` : "—"} status={latest.rh >= 60 && latest.rh <= 70 ? "good" : "warn"} target="60-70%" />
-        <MiniKPI icon={<LightIcon />} label="แสง" value={latest.lux > 0 ? `${latest.lux} Lux` : "—"} status={latest.lux >= 15 && latest.lux <= 20 ? "good" : latest.lux > 0 ? "warn" : "neutral"} target="15-20 Lux" />
+        <MiniKPI icon={<Thermometer size={14} />} label="อุณหภูมิ" value={latest.temp > 0 ? `${latest.temp}°C` : "—"} status={latest.temp >= 20 && latest.temp <= 27 ? "good" : latest.temp <= 30 ? "warn" : "bad"} target="24-27°C" />
+        <MiniKPI icon={<Droplets size={14} />} label="ความชื้น" value={latest.rh > 0 ? `${latest.rh}%` : "—"} status={latest.rh >= 60 && latest.rh <= 70 ? "good" : "warn"} target="60-70%" />
+        <MiniKPI icon={<Lightbulb size={14} />} label="แสง" value={latest.lux > 0 ? `${latest.lux} Lux` : "—"} status={latest.lux >= 15 && latest.lux <= 20 ? "good" : latest.lux > 0 ? "warn" : "neutral"} target="15-20 Lux" />
       </div>
 
       {/* ━━━ KPI Row 3 ━━━ */}
       <div className="grid grid-cols-2 gap-3">
-        <MiniKPI icon={<BoltIcon />} label="พลังงานวันนี้" value={kwhToday > 0 ? `${kwhToday} kWh` : "—"} status="neutral" target={currentPower > 0 ? `${currentPower.toFixed(0)} W ขณะนี้` : ""} />
-        <MiniKPI icon={<CoinIcon />} label="ค่าไฟวันนี้" value={costToday > 0 ? `฿${costToday.toFixed(0)}` : "—"} status="neutral" target={eggsToday > 0 ? `฿${(costToday / eggsToday).toFixed(2)}/ฟอง` : ""} />
+        <MiniKPI icon={<Zap size={14} />} label="พลังงานวันนี้" value={kwhToday > 0 ? `${kwhToday} kWh` : "—"} status="neutral" target={currentPower > 0 ? `${currentPower.toFixed(0)} W ขณะนี้` : ""} />
+        <MiniKPI icon={<Coins size={14} />} label="ค่าไฟวันนี้" value={costToday > 0 ? `฿${costToday.toFixed(0)}` : "—"} status="neutral" target={eggsToday > 0 ? `฿${(costToday / eggsToday).toFixed(2)}/ฟอง` : ""} />
       </div>
 
       {/* ━━━ Chart: Temp & Humidity ━━━ */}
@@ -283,11 +284,11 @@ export default function FarmDashboardClient({ nodeId }: { nodeId: number }) {
       {/* ━━━ Quick Actions ━━━ */}
       <div className="grid grid-cols-2 gap-3">
         <Link href="/production" className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-white p-4 active:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900">
-          <div className="h-10 w-10 rounded-xl bg-emerald-600 flex items-center justify-center text-white"><ClipIcon /></div>
+          <div className="h-10 w-10 rounded-xl bg-emerald-600 flex items-center justify-center text-white"><ClipboardPlus size={20} /></div>
           <div><p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">บันทึกผลผลิต</p><p className="text-[10px] text-zinc-400">กรอกข้อมูลวันนี้</p></div>
         </Link>
         <Link href="/history" className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-white p-4 active:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900">
-          <div className="h-10 w-10 rounded-xl bg-blue-600 flex items-center justify-center text-white"><ChartBarIcon /></div>
+          <div className="h-10 w-10 rounded-xl bg-blue-600 flex items-center justify-center text-white"><BarChart3 size={20} /></div>
           <div><p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">วิเคราะห์ข้อมูล</p><p className="text-[10px] text-zinc-400">ประวัติย้อนหลัง</p></div>
         </Link>
       </div>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
+import { Egg, Zap, Thermometer, Droplets, ClipboardPlus, BarChart3, GitCompare, Bell } from "lucide-react";
 
 const THIGauge = dynamic(() => import("@/components/dashboard/THIGauge"), { ssr: false });
 const NodeCarousel = dynamic(() => import("@/components/dashboard/NodeCarousel"), { ssr: false });
@@ -242,28 +243,28 @@ export default function Home() {
       {/* ━━━ Quick Stats (2x2 grid mobile) ━━━ */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <QuickStat
-          icon={<EggIcon />}
+          icon={<Egg size={16} />}
           label="อัตราไข่วันนี้"
           value={data.avgRate ? `${data.avgRate}%` : "—"}
           sub={data.totalEggs ? `${data.totalEggs.toLocaleString()} ฟอง` : "— ฟอง"}
           accent="text-emerald-600 dark:text-emerald-400"
         />
         <QuickStat
-          icon={<BoltIcon />}
+          icon={<Zap size={16} />}
           label="พลังงาน"
           value={data.totalKwh ? `${data.totalKwh} kWh` : "—"}
           sub={data.costToday ? `~฿${data.costToday}` : "—"}
           accent="text-amber-600 dark:text-amber-400"
         />
         <QuickStat
-          icon={<ThermIcon />}
+          icon={<Thermometer size={16} />}
           label="อุณหภูมิ"
           value={data.avgTemp ? `${data.avgTemp}°C` : "—"}
           sub="เหมาะสม 24-27°C"
           accent={data.avgTemp > 27 ? "text-orange-600 dark:text-orange-400" : "text-emerald-600 dark:text-emerald-400"}
         />
         <QuickStat
-          icon={<DropIcon />}
+          icon={<Droplets size={16} />}
           label="ความชื้น"
           value={data.avgRH ? `${data.avgRH}%` : "—"}
           sub="เหมาะสม 60-70%"
@@ -290,10 +291,10 @@ export default function Home() {
           เมนูลัด
         </h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <ActionCard href="/production" icon={<ClipboardIcon />} label="บันทึกผลผลิต" desc="กรอกข้อมูลรายวัน" color="bg-emerald-600" />
-          <ActionCard href="/history" icon={<ChartIcon />} label="วิเคราะห์ข้อมูล" desc="ประวัติ & กราฟ" color="bg-blue-600" />
-          <ActionCard href="/correlation" icon={<ScatterIcon />} label="ความสัมพันธ์" desc="THI vs ผลผลิต" color="bg-purple-600" />
-          <ActionCard href="/alerts" icon={<BellIcon />} label="แจ้งเตือน" desc="ตั้งค่า & ประวัติ" color="bg-orange-600" />
+          <ActionCard href="/production" icon={<ClipboardPlus size={24} />} label="บันทึกผลผลิต" desc="กรอกข้อมูลรายวัน" color="bg-emerald-600" />
+          <ActionCard href="/history" icon={<BarChart3 size={24} />} label="วิเคราะห์ข้อมูล" desc="ประวัติ & กราฟ" color="bg-blue-600" />
+          <ActionCard href="/correlation" icon={<GitCompare size={24} />} label="ความสัมพันธ์" desc="THI vs ผลผลิต" color="bg-purple-600" />
+          <ActionCard href="/alerts" icon={<Bell size={24} />} label="แจ้งเตือน" desc="ตั้งค่า & ประวัติ" color="bg-orange-600" />
         </div>
       </div>
 
@@ -405,29 +406,3 @@ function AlertRow({ severity, text, time }: {
   );
 }
 
-// ─── Icons ──────────────────────────────────────────
-
-function EggIcon() {
-  return <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M10 2c-2.5 0-5.5 4.5-5.5 9a5.5 5.5 0 1011 0c0-4.5-3-9-5.5-9z" clipRule="evenodd" /></svg>;
-}
-function BoltIcon() {
-  return <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor"><path d="M11.983 1.907a.75.75 0 00-1.292-.657l-8.5 9.5A.75.75 0 002.75 12h6.572l-1.305 6.093a.75.75 0 001.292.657l8.5-9.5A.75.75 0 0017.25 8h-6.572l1.305-6.093z" /></svg>;
-}
-function ThermIcon() {
-  return <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v6m0 0a3.5 3.5 0 110 3.5M12 15V3" /></svg>;
-}
-function DropIcon() {
-  return <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a.75.75 0 01.59.29l5.25 6.667a7.5 7.5 0 11-11.68 0L9.41 2.29A.75.75 0 0110 2z" /></svg>;
-}
-function ClipboardIcon() {
-  return <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z" /></svg>;
-}
-function ChartIcon() {
-  return <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" /></svg>;
-}
-function ScatterIcon() {
-  return <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>;
-}
-function BellIcon() {
-  return <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" /></svg>;
-}
