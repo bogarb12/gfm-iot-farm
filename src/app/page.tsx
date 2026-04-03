@@ -2,7 +2,7 @@
 
 import { useState, useEffect, FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { User, Thermometer, Droplets, Zap, Lightbulb, X } from "lucide-react";
+import { User, Thermometer, Droplets, Zap, Lightbulb, X, Sprout } from "lucide-react";
 
 interface THINode {
   nodeId: number; nodeName: string; thi: number | null; level: string | null; temperature: number; humidity: number;
@@ -121,8 +121,8 @@ export default function LandingPage() {
       <header className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-zinc-200 dark:bg-zinc-900/90 dark:border-zinc-800">
         <div className="max-w-lg mx-auto flex items-center justify-between px-4 h-14">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center text-sm">
-              🐔
+            <div className="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center">
+              <Sprout size={18} className="text-white" strokeWidth={2} />
             </div>
             <div>
               <h1 className="text-sm font-bold text-zinc-800 dark:text-zinc-100 leading-tight">{farmName}</h1>
@@ -324,7 +324,7 @@ function LoginModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: ()
           {/* Header */}
           <div className="text-center mb-6">
             <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-emerald-100 dark:bg-emerald-900/30 mb-3">
-              <span className="text-2xl">🐔</span>
+              <Sprout size={28} className="text-emerald-600" strokeWidth={1.8} />
             </div>
             <h2 className="text-lg font-bold text-zinc-800 dark:text-zinc-100">เข้าสู่ระบบ</h2>
             <p className="text-xs text-zinc-400 mt-1">GFM IoT Farm Monitoring</p>

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { motion, useSpring, useMotionValue } from "framer-motion";
-import { Info } from "lucide-react";
+import { Info, Thermometer, Droplets, SmilePlus, ThermometerSun, Flame, ShieldAlert } from "lucide-react";
 import { getTHILevel } from "@/lib/thi-calculator";
 import type { THILevel } from "@/types";
 
@@ -14,7 +14,7 @@ interface THIGaugeProps {
 }
 
 interface StatusInfo {
-  emoji: string;
+  Icon: React.ComponentType<{ size?: number; className?: string; strokeWidth?: number; style?: React.CSSProperties }>;
   title: string;
   desc: string;
   action: string;
@@ -28,28 +28,28 @@ function getStatus(level: THILevel): StatusInfo {
   switch (level) {
     case "normal":
       return {
-        emoji: "😊", title: "สภาพดี", desc: "ไก่สบาย ผลผลิตปกติ",
+        Icon: SmilePlus, title: "สภาพดี", desc: "ไก่สบาย ผลผลิตปกติ",
         action: "ไม่ต้องดำเนินการ",
         color: "#059669", bgFrom: "from-emerald-50", bgTo: "to-emerald-100 dark:from-emerald-950/40 dark:to-emerald-900/20",
         barColor: "bg-emerald-500",
       };
     case "warning":
       return {
-        emoji: "😰", title: "เริ่มร้อน", desc: "ไก่เริ่มเครียด ผลผลิตอาจลดลง",
+        Icon: ThermometerSun, title: "เริ่มร้อน", desc: "ไก่เริ่มเครียด ผลผลิตอาจลดลง",
         action: "ตรวจสอบพัดลมและน้ำ",
         color: "#ca8a04", bgFrom: "from-yellow-50", bgTo: "to-yellow-100 dark:from-yellow-950/40 dark:to-yellow-900/20",
         barColor: "bg-yellow-500",
       };
     case "danger":
       return {
-        emoji: "🔥", title: "ร้อนมาก", desc: "ไก่เครียดจากความร้อน ผลผลิตลดลง",
+        Icon: Flame, title: "ร้อนมาก", desc: "ไก่เครียดจากความร้อน ผลผลิตลดลง",
         action: "เปิดพัดลมเต็มกำลัง + เพิ่มน้ำ",
         color: "#ea580c", bgFrom: "from-orange-50", bgTo: "to-orange-100 dark:from-orange-950/40 dark:to-orange-900/20",
         barColor: "bg-orange-500",
       };
     case "critical":
       return {
-        emoji: "🚨", title: "อันตราย!", desc: "ไก่เสี่ยงตาย ต้องแก้ไขทันที",
+        Icon: ShieldAlert, title: "อันตราย!", desc: "ไก่เสี่ยงตาย ต้องแก้ไขทันที",
         action: "ระบายอากาศ + พ่นน้ำ ด่วน!",
         color: "#dc2626", bgFrom: "from-red-50", bgTo: "to-red-100 dark:from-red-950/40 dark:to-red-900/20",
         barColor: "bg-red-500",
@@ -78,9 +78,11 @@ export default function THIGauge({ value, temperature, humidity }: THIGaugeProps
   return (
     <div className={`w-full rounded-2xl bg-gradient-to-br ${status.bgFrom} ${status.bgTo} p-5`}>
 
-      {/* ━━━ Row 1: Emoji + Status + THI number ━━━ */}
+      {/* ━━━ Row 1: Icon + Status + THI number ━━━ */}
       <div className="flex items-center gap-3">
-        <span className="text-4xl">{status.emoji}</span>
+        <div className="w-11 h-11 rounded-2xl flex items-center justify-center" style={{ backgroundColor: status.color + "18" }}>
+          <status.Icon size={24} style={{ color: status.color }} strokeWidth={1.8} />
+        </div>
         <div className="flex-1">
           <p className="text-lg font-bold" style={{ color: status.color }}>{status.title}</p>
           <p className="text-xs text-zinc-600 dark:text-zinc-400">{status.desc}</p>
@@ -127,8 +129,8 @@ export default function THIGauge({ value, temperature, humidity }: THIGaugeProps
       {(temperature != null || humidity != null) && (
         <div className="grid grid-cols-2 gap-2 mt-3">
           {temperature != null && (
-            <div className="rounded-xl bg-white/60 dark:bg-zinc-800/50 px-3 py-2 flex items-center gap-2">
-              <span className="text-base">🌡️</span>
+            <div className="rounded-xl bg-white/60 dark:bg-zinc-800/50 px-3 py-2 flex items-center gap-2.5">
+              <Thermometer size={18} className="text-orange-500 shrink-0" strokeWidth={1.5} />
               <div>
                 <p className="text-sm font-bold text-zinc-800 dark:text-zinc-200">{temperature.toFixed(1)}°C</p>
                 <p className="text-[9px] text-zinc-400">อุณหภูมิ</p>
@@ -136,8 +138,8 @@ export default function THIGauge({ value, temperature, humidity }: THIGaugeProps
             </div>
           )}
           {humidity != null && (
-            <div className="rounded-xl bg-white/60 dark:bg-zinc-800/50 px-3 py-2 flex items-center gap-2">
-              <span className="text-base">💧</span>
+            <div className="rounded-xl bg-white/60 dark:bg-zinc-800/50 px-3 py-2 flex items-center gap-2.5">
+              <Droplets size={18} className="text-blue-500 shrink-0" strokeWidth={1.5} />
               <div>
                 <p className="text-sm font-bold text-zinc-800 dark:text-zinc-200">{humidity.toFixed(0)}%</p>
                 <p className="text-[9px] text-zinc-400">ความชื้น</p>

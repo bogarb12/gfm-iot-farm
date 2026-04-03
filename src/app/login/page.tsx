@@ -2,6 +2,7 @@
 
 import { useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { Sprout } from "lucide-react";
 
 function LoginForm() {
   const router = useRouter();
@@ -53,9 +54,7 @@ function LoginForm() {
         {/* Logo / Header */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-emerald-100 mb-4">
-            <span className="text-4xl" role="img" aria-label="chicken farm">
-              🐔
-            </span>
+            <Sprout size={40} className="text-emerald-600" strokeWidth={1.5} />
           </div>
           <h1 className="text-2xl font-bold text-gray-900">GFM IoT Farm</h1>
           <p className="text-sm text-gray-500 mt-1">
