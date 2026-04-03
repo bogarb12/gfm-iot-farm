@@ -133,7 +133,7 @@ export default function LandingPage() {
             onClick={() => setShowLogin(true)}
             className="flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-xs font-medium text-white active:bg-emerald-700 transition"
           >
-            <UserIcon />
+            <User size={16} />
             เข้าสู่ระบบ
           </button>
         </div>
@@ -185,10 +185,10 @@ export default function LandingPage() {
         {/* ━━━ Sensor 2x2 ━━━ */}
         {!loading && (
         <div className="grid grid-cols-2 gap-3">
-          <SensorCard icon={<TempIcon />} label="อุณหภูมิเฉลี่ย" value={`${avgTemp}°C`} status={avgTemp >= 20 && avgTemp <= 27 ? "good" : "warn"} range="เหมาะสม 24-27°C" />
-          <SensorCard icon={<DropIcon />} label="ความชื้นเฉลี่ย" value={`${avgRH}%`} status={avgRH >= 60 && avgRH <= 70 ? "good" : "warn"} range="เหมาะสม 60-70%" />
-          <SensorCard icon={<BoltIcon />} label="กำลังไฟรวม" value={`${totalPower.toLocaleString()} W`} status="neutral" range={`${totalNodes} โรงเรือน`} />
-          <SensorCard icon={<LightIcon />} label="แสงเฉลี่ย" value={`${avgLux} Lux`} status={avgLux >= 15 && avgLux <= 20 ? "good" : "warn"} range="เหมาะสม 15-20 Lux" />
+          <SensorCard icon={<Thermometer size={14} />} label="อุณหภูมิเฉลี่ย" value={`${avgTemp}°C`} status={avgTemp >= 20 && avgTemp <= 27 ? "good" : "warn"} range="เหมาะสม 24-27°C" />
+          <SensorCard icon={<Droplets size={14} />} label="ความชื้นเฉลี่ย" value={`${avgRH}%`} status={avgRH >= 60 && avgRH <= 70 ? "good" : "warn"} range="เหมาะสม 60-70%" />
+          <SensorCard icon={<Zap size={14} />} label="กำลังไฟรวม" value={`${totalPower.toLocaleString()} W`} status="neutral" range={`${totalNodes} โรงเรือน`} />
+          <SensorCard icon={<Lightbulb size={14} />} label="แสงเฉลี่ย" value={`${avgLux} Lux`} status={avgLux >= 15 && avgLux <= 20 ? "good" : "warn"} range="เหมาะสม 15-20 Lux" />
         </div>
         )}
 
@@ -317,9 +317,7 @@ function LoginModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: ()
 
         {/* Close button */}
         <button onClick={onClose} className="absolute top-4 right-4 p-1.5 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400 transition">
-          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
+          <X size={20} />
         </button>
 
         <div className="p-6 pt-5 sm:pt-6">
@@ -421,9 +419,3 @@ function MiniMetric({ label, value }: { label: string; value: string }) {
   return <div className="rounded-lg bg-zinc-50 dark:bg-zinc-800/50 py-1.5 px-1"><p className="text-[9px] text-zinc-400">{label}</p><p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">{value}</p></div>;
 }
 
-// ─── Icons ──────────────────────────────────────────
-function UserIcon() { return <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" /></svg>; }
-function TempIcon() { return <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v6m0 0a3.5 3.5 0 110 3.5M12 15V3" /></svg>; }
-function DropIcon() { return <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a.75.75 0 01.59.29l5.25 6.667a7.5 7.5 0 11-11.68 0L9.41 2.29A.75.75 0 0110 2z" /></svg>; }
-function BoltIcon() { return <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor"><path d="M11.983 1.907a.75.75 0 00-1.292-.657l-8.5 9.5A.75.75 0 002.75 12h6.572l-1.305 6.093a.75.75 0 001.292.657l8.5-9.5A.75.75 0 0017.25 8h-6.572l1.305-6.093z" /></svg>; }
-function LightIcon() { return <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M12 18v-5.25m0 0a6.01 6.01 0 001.5-.189m-1.5.189a6.01 6.01 0 01-1.5-.189m3.75 7.478a12.06 12.06 0 01-4.5 0m3.75 2.383a14.406 14.406 0 01-3 0M14.25 18v-.192c0-.983.658-1.823 1.508-2.316a7.5 7.5 0 10-7.517 0c.85.493 1.509 1.333 1.509 2.316V18" /></svg>; }
