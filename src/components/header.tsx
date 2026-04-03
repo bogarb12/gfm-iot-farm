@@ -1,9 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 export function Header() {
+  const router = useRouter();
   const [dark, setDark] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
 
   useEffect(() => {
     const stored = localStorage.getItem("theme");
@@ -66,18 +70,58 @@ export function Header() {
           <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full" />
         </button>
 
-        {/* Profile */}
-        <button
-          type="button"
-          className="p-1.5 rounded-lg hover:bg-[var(--surface-hover)] transition-colors"
-          aria-label="โปรไฟล์"
-        >
-          <div className="w-7 h-7 rounded-full bg-emerald-600 flex items-center justify-center">
-            <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
-            </svg>
-          </div>
-        </button>
+        {/* Profile + Logout */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setShowMenu(!showMenu)}
+            className="p-1.5 rounded-lg hover:bg-[var(--surface-hover)] transition-colors"
+            aria-label="โปรไฟล์"
+          >
+            <div className="w-7 h-7 rounded-full bg-emerald-600 flex items-center justify-center">
+              <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+              </svg>
+            </div>
+          </button>
+
+          {showMenu && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setShowMenu(false)} />
+              <div className="absolute right-0 top-full mt-1 z-50 w-44 rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-lg overflow-hidden">
+                <Link
+                  href="/settings/profile"
+                  onClick={() => setShowMenu(false)}
+                  className="flex items-center gap-2.5 px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--surface-hover)] transition-colors"
+                >
+                  <svg className="w-4 h-4 text-[var(--muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+                  </svg>
+                  โปรไฟล์
+                </Link>
+                <div className="border-t border-[var(--border)]" />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setShowMenu(false);
+                    await fetch("/gfm-iot/api/auth/signout", { method: "POST" });
+                    document.cookie = "gfm-session-token=; path=/; max-age=0";
+                    document.cookie = "gfm-csrf-token=; path=/; max-age=0";
+                    document.cookie = "gfm-callback-url=; path=/; max-age=0";
+                    router.push("/");
+                    router.refresh();
+                  }}
+                  className="flex items-center gap-2.5 w-full px-4 py-3 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                >
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" />
+                  </svg>
+                  ออกจากระบบ
+                </button>
+              </div>
+            </>
+          )}
+        </div>
       </div>
     </header>
   );

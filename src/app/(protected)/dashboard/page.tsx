@@ -2,14 +2,10 @@
 
 import Link from "next/link";
 import { useState, useEffect } from "react";
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-} from "recharts";
+import dynamic from "next/dynamic";
+
+const THIGauge = dynamic(() => import("@/components/dashboard/THIGauge"), { ssr: false });
+const NodeCarousel = dynamic(() => import("@/components/dashboard/NodeCarousel"), { ssr: false });
 
 // ─── Types ──────────────────────────────────────────
 interface NodeData {
@@ -57,14 +53,6 @@ function getTHIInfo(thi: number) {
   return { level: "วิกฤต", color: "text-red-600", bg: "bg-red-500", ring: "ring-red-500/20", bgCard: "from-red-50 to-red-100 dark:from-red-950/40 dark:to-red-900/20" };
 }
 
-// Mini sparkline data (24h)
-function spark() {
-  return Array.from({ length: 24 }, (_, i) => ({
-    h: i,
-    v: 26 + Math.sin((i - 6) / 3.8) * 5 + (Math.random() - 0.5) * 2,
-  }));
-}
-const sparkData = spark();
 
 // ─── Helper: format relative time for alerts ────────
 function formatRelativeTime(dateStr: string): string {
@@ -93,7 +81,6 @@ async function safeFetch<T>(url: string): Promise<T | null> {
 
 // ─── Page ───────────────────────────────────────────
 export default function Home() {
-  const [expandedNode, setExpandedNode] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<DashboardData>({
     nodes: [],
@@ -237,53 +224,18 @@ export default function Home() {
 
   return (
     <div className="space-y-4 pb-24 lg:pb-6">
-      {/* ━━━ Hero: THI Status ━━━ */}
+      {/* ━━━ Hero: THI Gauge ━━━ */}
       <div className={`rounded-2xl bg-gradient-to-br ${thiInfo.bgCard} p-5`}>
-        <div className="flex items-start justify-between">
-          <div>
-            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-              สถานะฟาร์มวันนี้
-            </p>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className={`text-5xl font-extrabold tracking-tight ${thiInfo.color}`}>
-                {data.avgTHI || "—"}
-              </span>
-              <span className="text-lg text-zinc-400">THI</span>
-            </div>
-            <div className="mt-1 flex items-center gap-2">
-              <span className={`inline-flex items-center gap-1 rounded-full ${thiInfo.bg} px-2.5 py-0.5 text-xs font-semibold text-white`}>
-                {thiInfo.level}
-              </span>
-              <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                {data.avgTemp ? `${data.avgTemp}°C` : "—"} / {data.avgRH ? `${data.avgRH}%RH` : "—"}
-              </span>
-            </div>
-          </div>
-          {/* Mini temp sparkline */}
-          <div className="w-24 h-12">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={sparkData}>
-                <Line type="monotone" dataKey="v" stroke={thiInfo.color === "text-emerald-600" ? "#10b981" : thiInfo.color === "text-yellow-600" ? "#eab308" : thiInfo.color === "text-orange-600" ? "#f97316" : "#ef4444"} strokeWidth={2} dot={false} />
-              </LineChart>
-            </ResponsiveContainer>
-            <p className="text-center text-[9px] text-zinc-400 -mt-1">อุณหภูมิ 24 ชม.</p>
-          </div>
-        </div>
-
-        {/* THI scale */}
-        <div className="mt-4">
-          <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-700">
-            <div className="w-[30%] bg-emerald-400" />
-            <div className="w-[20%] bg-yellow-400" />
-            <div className="w-[25%] bg-orange-400" />
-            <div className="w-[25%] bg-red-400" />
-          </div>
-          <div className="mt-1 flex justify-between text-[9px] text-zinc-400">
-            <span>ปกติ &lt;74</span>
-            <span>ระวัง</span>
-            <span>อันตราย</span>
-            <span>วิกฤต 84+</span>
-          </div>
+        <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider text-center">
+          สถานะฟาร์มวันนี้
+        </p>
+        <div className="flex justify-center mt-2">
+          <THIGauge
+            value={data.avgTHI || 0}
+            size={180}
+            temperature={data.avgTemp || undefined}
+            humidity={data.avgRH || undefined}
+          />
         </div>
       </div>
 
@@ -319,7 +271,7 @@ export default function Home() {
         />
       </div>
 
-      {/* ━━━ Node Cards (scrollable on mobile) ━━━ */}
+      {/* ━━━ Node Carousel (swipeable) ━━━ */}
       <div>
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
@@ -328,85 +280,8 @@ export default function Home() {
               {data.onlineCount}/{data.totalNodes} ออนไลน์
             </span>
           </h2>
-          <Link href="/nodes/1" className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline">
-            ดูทั้งหมด
-          </Link>
         </div>
-
-        <div className="space-y-2">
-          {data.nodes.map((node) => {
-            const info = getTHIInfo(node.thi);
-            const expanded = expandedNode === node.id;
-            return (
-              <div
-                key={node.id}
-                className="rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 overflow-hidden"
-              >
-                {/* Main row — always visible */}
-                <button
-                  type="button"
-                  onClick={() => setExpandedNode(expanded ? null : node.id)}
-                  className="w-full flex items-center gap-3 p-3.5 text-left active:bg-zinc-50 dark:active:bg-zinc-800/50"
-                >
-                  {/* Status dot */}
-                  <span className={`shrink-0 h-2.5 w-2.5 rounded-full ${node.online ? "bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.5)]" : "bg-zinc-300 dark:bg-zinc-600"}`} />
-
-                  {/* Name + THI */}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-200 truncate">
-                      {node.name}
-                    </p>
-                    <p className="text-xs text-zinc-400 mt-0.5">
-                      {node.online ? `${node.temp}°C / ${node.rh}%RH` : "ออฟไลน์"}
-                    </p>
-                  </div>
-
-                  {/* THI badge */}
-                  <span className={`shrink-0 inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold ${info.bg} text-white`}>
-                    {node.thi.toFixed(1)}
-                  </span>
-
-                  {/* Egg rate */}
-                  <div className="shrink-0 text-right">
-                    <p className="text-sm font-bold text-zinc-800 dark:text-zinc-200">{node.rate}%</p>
-                    <p className="text-[10px] text-zinc-400">{node.eggs} ฟอง</p>
-                  </div>
-
-                  {/* Expand arrow */}
-                  <svg className={`shrink-0 w-4 h-4 text-zinc-400 transition-transform ${expanded ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
-                  </svg>
-                </button>
-
-                {/* Expanded detail */}
-                {expanded && (
-                  <div className="border-t border-zinc-100 dark:border-zinc-800 px-3.5 py-3 bg-zinc-50/50 dark:bg-zinc-800/30">
-                    <div className="grid grid-cols-3 gap-3 text-center text-xs">
-                      <div>
-                        <p className="text-zinc-400">กำลังไฟ</p>
-                        <p className="font-semibold text-zinc-700 dark:text-zinc-300">{node.power} W</p>
-                      </div>
-                      <div>
-                        <p className="text-zinc-400">แสง</p>
-                        <p className="font-semibold text-zinc-700 dark:text-zinc-300">{node.lux} Lux</p>
-                      </div>
-                      <div>
-                        <p className="text-zinc-400">จำนวนไก่</p>
-                        <p className="font-semibold text-zinc-700 dark:text-zinc-300">{node.birds} ตัว</p>
-                      </div>
-                    </div>
-                    <Link
-                      href={`/nodes/${node.id}`}
-                      className="mt-3 block w-full rounded-lg bg-emerald-600 py-2 text-center text-xs font-medium text-white active:bg-emerald-700"
-                    >
-                      ดูรายละเอียด
-                    </Link>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+        <NodeCarousel nodes={data.nodes} />
       </div>
 
       {/* ━━━ Quick Actions (mobile bottom cards) ━━━ */}

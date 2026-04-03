@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useEffect } from "react";
 
 const NAV_ITEMS = [
   {
@@ -91,21 +90,6 @@ const NAV_ITEMS = [
 
 export function Sidebar() {
   const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
-
-  // Close mobile sidebar on route change
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
-
-  // Close on escape
-  useEffect(() => {
-    function handleKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setMobileOpen(false);
-    }
-    document.addEventListener("keydown", handleKey);
-    return () => document.removeEventListener("keydown", handleKey);
-  }, []);
 
   function isActive(href: string) {
     if (href === "/dashboard") return pathname === "/gfm-iot/dashboard" || pathname === "/gfm-iot" || pathname === "/gfm-iot/";
@@ -114,36 +98,11 @@ export function Sidebar() {
 
   return (
     <>
-      {/* Mobile hamburger */}
-      <button
-        type="button"
-        onClick={() => setMobileOpen(true)}
-        className="lg:hidden fixed top-2.5 left-3 z-50 p-1.5 rounded-md hover:bg-[var(--surface-hover)] text-[var(--foreground)]"
-        aria-label="เปิดเมนู"
-      >
-        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
-        </svg>
-      </button>
-
-      {/* Mobile overlay */}
-      {mobileOpen && (
-        <div
-          className="lg:hidden fixed inset-0 z-40 bg-black/50"
-          onClick={() => setMobileOpen(false)}
-        />
-      )}
-
-      {/* Sidebar */}
+      {/* Sidebar (desktop only — mobile uses BottomNav) */}
       <aside
-        className={`
-          fixed top-0 left-0 z-40 h-full w-64
+        className="hidden lg:flex fixed top-0 left-0 z-40 h-full w-64
           bg-[var(--surface)] border-r border-[var(--border)]
-          flex flex-col
-          transition-transform duration-200 ease-in-out
-          lg:translate-x-0 lg:static lg:z-auto
-          ${mobileOpen ? "translate-x-0" : "-translate-x-full"}
-        `}
+          flex-col lg:static lg:z-auto"
       >
         {/* Logo */}
         <div className="h-14 flex items-center gap-2 px-4 border-b border-[var(--border)] shrink-0">
@@ -153,17 +112,6 @@ export function Sidebar() {
             </svg>
           </div>
           <span className="font-semibold text-sm text-[var(--foreground)]">GFM IoT Farm</span>
-          {/* Mobile close */}
-          <button
-            type="button"
-            onClick={() => setMobileOpen(false)}
-            className="lg:hidden ml-auto p-1 rounded hover:bg-[var(--surface-hover)]"
-            aria-label="ปิดเมนู"
-          >
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-            </svg>
-          </button>
         </div>
 
         {/* Nav */}
