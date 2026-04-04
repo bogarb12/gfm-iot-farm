@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Sun, Moon, Bell, User, LogOut } from "lucide-react";
+import { Sun, Moon, User, LogOut } from "lucide-react";
+import NotificationDropdown from "@/components/notifications/NotificationDropdown";
+import FarmOwnerSwitcher from "@/components/admin/FarmOwnerSwitcher";
 
 export function Header() {
   const router = useRouter();
@@ -26,17 +28,24 @@ export function Header() {
   }
 
   return (
-    <header className="h-12 shrink-0 flex items-center justify-between bg-[var(--background)]/80 backdrop-blur-xl px-4 lg:px-6 lg:bg-[var(--surface)] lg:border-b lg:border-[var(--border)]">
+    <header className="relative z-[101] h-12 shrink-0 flex items-center justify-between bg-[var(--background)]/80 backdrop-blur-xl px-4 lg:px-6 lg:bg-[var(--surface)] lg:border-b lg:border-[var(--border)]">
       {/* Title on mobile */}
       <h1 className="text-base font-semibold lg:hidden text-[var(--foreground)]">
         GFM IoT Farm
       </h1>
 
-      {/* Spacer for desktop */}
-      <div className="hidden lg:block" />
+      {/* Farm Owner Switcher (desktop — left area) */}
+      <div className="hidden lg:block">
+        <FarmOwnerSwitcher />
+      </div>
 
-      {/* Right actions */}
-      <div className="flex items-center gap-1">
+      {/* Right actions — z-[101] อยู่เหนือ impersonate banner (z-[100]) */}
+      <div className="relative z-[101] flex items-center gap-1">
+        {/* Farm Owner Switcher (mobile) */}
+        <div className="lg:hidden">
+          <FarmOwnerSwitcher />
+        </div>
+
         {/* Dark mode */}
         <button
           type="button"
@@ -51,15 +60,8 @@ export function Header() {
           )}
         </button>
 
-        {/* Alerts */}
-        <Link
-          href="/alerts"
-          className="relative w-9 h-9 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-[var(--muted)] transition active:scale-90"
-          aria-label="แจ้งเตือน"
-        >
-          <Bell size={22} strokeWidth={1.5} />
-          <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full" />
-        </Link>
+        {/* Notifications */}
+        <NotificationDropdown />
 
         {/* Profile dropdown */}
         <div className="relative">
@@ -76,8 +78,8 @@ export function Header() {
 
           {showMenu && (
             <>
-              <div className="fixed inset-0 z-40" onClick={() => setShowMenu(false)} />
-              <div className="absolute right-0 top-full mt-2 z-50 w-48 rounded-2xl bg-[var(--surface)] shadow-xl shadow-black/10 dark:shadow-black/40 overflow-hidden border border-[var(--border)]">
+              <div className="fixed inset-0 z-[94]" onClick={() => setShowMenu(false)} />
+              <div className="absolute right-0 top-full mt-2 z-[96] w-48 rounded-2xl bg-[var(--surface)] shadow-xl shadow-black/10 dark:shadow-black/40 overflow-hidden border border-[var(--border)]">
                 <Link
                   href="/settings/profile"
                   onClick={() => setShowMenu(false)}

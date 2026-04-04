@@ -20,11 +20,21 @@ export async function GET() {
       displayName: true,
       role: true,
       createdAt: true,
+      userNodes: {
+        select: { nodeId: true },
+      },
     },
     orderBy: { createdAt: "desc" },
   });
 
-  return Response.json(users);
+  // Flatten userNodes to nodeIds array
+  const result = users.map((u) => ({
+    ...u,
+    nodeIds: u.userNodes.map((un) => un.nodeId),
+    userNodes: undefined,
+  }));
+
+  return Response.json(result);
 }
 
 export async function POST(request: Request) {
@@ -39,7 +49,7 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json();
-  const { username, password, displayName, role } = body;
+  const { username, password, displayName, role, nodeIds } = body;
 
   if (!username || !password || !displayName) {
     return Response.json(
@@ -67,6 +77,13 @@ export async function POST(request: Request) {
       passwordHash,
       displayName,
       role: role === "admin" ? "admin" : "viewer",
+      ...(Array.isArray(nodeIds) && nodeIds.length > 0
+        ? {
+            userNodes: {
+              create: nodeIds.map((nid: number) => ({ nodeId: nid })),
+            },
+          }
+        : {}),
     },
     select: {
       id: true,
@@ -74,8 +91,12 @@ export async function POST(request: Request) {
       displayName: true,
       role: true,
       createdAt: true,
+      userNodes: { select: { nodeId: true } },
     },
   });
 
-  return Response.json(user, { status: 201 });
+  return Response.json(
+    { ...user, nodeIds: user.userNodes.map((un) => un.nodeId), userNodes: undefined },
+    { status: 201 }
+  );
 }

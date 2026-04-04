@@ -1,12 +1,20 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { Building2, Check } from "lucide-react";
+
+interface NodeOption {
+  id: number;
+  nodeName: string;
+  location: string | null;
+}
 
 interface User {
   id: number;
   username: string;
   displayName: string;
   role: "admin" | "viewer";
+  nodeIds: number[];
   createdAt: string;
 }
 
@@ -46,6 +54,7 @@ function formatDate(iso: string) {
 
 export default function UsersPage() {
   const [users, setUsers] = useState<User[]>([]);
+  const [nodes, setNodes] = useState<NodeOption[]>([]);
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -57,11 +66,11 @@ export default function UsersPage() {
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
 
   // Add form
-  const [addForm, setAddForm] = useState({ username: "", password: "", displayName: "", role: "viewer" });
+  const [addForm, setAddForm] = useState({ username: "", password: "", displayName: "", role: "viewer", nodeIds: [] as number[] });
   const [addLoading, setAddLoading] = useState(false);
 
   // Edit form
-  const [editForm, setEditForm] = useState({ displayName: "", role: "" });
+  const [editForm, setEditForm] = useState({ displayName: "", role: "", nodeIds: [] as number[] });
   const [editLoading, setEditLoading] = useState(false);
 
   const showToast = useCallback((type: "success" | "error", msg: string) => {
@@ -82,6 +91,22 @@ export default function UsersPage() {
     }
   }, []);
 
+  const fetchNodes = useCallback(async () => {
+    try {
+      const res = await fetch("/gfm-iot/api/nodes");
+      if (res.ok) {
+        const data = await res.json();
+        setNodes(data.map((n: { id: number; nodeName: string; location: string | null }) => ({
+          id: n.id,
+          nodeName: n.nodeName,
+          location: n.location,
+        })));
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const fetchCurrentUser = useCallback(async () => {
     try {
       const res = await fetch("/gfm-iot/api/auth/me");
@@ -96,8 +121,9 @@ export default function UsersPage() {
 
   useEffect(() => {
     fetchUsers();
+    fetchNodes();
     fetchCurrentUser();
-  }, [fetchUsers, fetchCurrentUser]);
+  }, [fetchUsers, fetchNodes, fetchCurrentUser]);
 
   // Add user
   async function handleAdd() {
@@ -118,7 +144,7 @@ export default function UsersPage() {
       }
       showToast("success", "เพิ่มผู้ใช้สำเร็จ");
       setShowAddModal(false);
-      setAddForm({ username: "", password: "", displayName: "", role: "viewer" });
+      setAddForm({ username: "", password: "", displayName: "", role: "viewer", nodeIds: [] });
       fetchUsers();
     } catch (e) {
       showToast("error", e instanceof Error ? e.message : "เกิดข้อผิดพลาด");
@@ -172,7 +198,34 @@ export default function UsersPage() {
       return;
     }
     setExpandedUserId(user.id);
-    setEditForm({ displayName: user.displayName, role: user.role });
+    setEditForm({ displayName: user.displayName, role: user.role, nodeIds: user.nodeIds || [] });
+  }
+
+  function toggleNodeId(nodeId: number, form: "add" | "edit") {
+    if (form === "add") {
+      setAddForm((prev) => ({
+        ...prev,
+        nodeIds: prev.nodeIds.includes(nodeId)
+          ? prev.nodeIds.filter((id) => id !== nodeId)
+          : [...prev.nodeIds, nodeId],
+      }));
+    } else {
+      setEditForm((prev) => ({
+        ...prev,
+        nodeIds: prev.nodeIds.includes(nodeId)
+          ? prev.nodeIds.filter((id) => id !== nodeId)
+          : [...prev.nodeIds, nodeId],
+      }));
+    }
+  }
+
+  function selectAllNodes(form: "add" | "edit") {
+    const allIds = nodes.map((n) => n.id);
+    if (form === "add") {
+      setAddForm((prev) => ({ ...prev, nodeIds: prev.nodeIds.length === allIds.length ? [] : allIds }));
+    } else {
+      setEditForm((prev) => ({ ...prev, nodeIds: prev.nodeIds.length === allIds.length ? [] : allIds }));
+    }
   }
 
   const isSelf = (userId: number) => currentUser?.id === userId;
@@ -197,7 +250,7 @@ export default function UsersPage() {
             จัดการผู้ใช้
           </h1>
           <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
-            {users.length} ผู้ใช้ในระบบ
+            {users.length} ผู้ใช้ในระบบ · {nodes.length} โรงเรือน
           </p>
         </div>
         <button
@@ -268,6 +321,33 @@ export default function UsersPage() {
                   <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                     @{user.username} &middot; {formatDate(user.createdAt)}
                   </p>
+                  {/* Node badges */}
+                  {user.nodeIds && user.nodeIds.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mt-1.5">
+                      {user.role === "admin" ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-900/20 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                          <Building2 size={10} />
+                          ทุกโรงเรือน
+                        </span>
+                      ) : (
+                        user.nodeIds.map((nid) => {
+                          const node = nodes.find((n) => n.id === nid);
+                          return (
+                            <span
+                              key={nid}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-900/20 text-[10px] font-medium text-blue-600 dark:text-blue-400"
+                            >
+                              <Building2 size={9} />
+                              {node ? node.nodeName : `Node #${nid}`}
+                            </span>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+                  {user.role !== "admin" && (!user.nodeIds || user.nodeIds.length === 0) && (
+                    <p className="text-[10px] text-orange-500 mt-1">ยังไม่กำหนดโรงเรือน</p>
+                  )}
                 </div>
 
                 {/* Expand chevron */}
@@ -305,6 +385,60 @@ export default function UsersPage() {
                       <option value="viewer">Viewer</option>
                     </select>
                   </div>
+
+                  {/* Node Assignment */}
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="block text-xs text-zinc-500 dark:text-zinc-400">
+                        โรงเรือนที่เข้าถึงได้
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => selectAllNodes("edit")}
+                        className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
+                      >
+                        {editForm.nodeIds.length === nodes.length ? "ยกเลิกทั้งหมด" : "เลือกทั้งหมด"}
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {nodes.map((node) => {
+                        const selected = editForm.nodeIds.includes(node.id);
+                        return (
+                          <button
+                            key={node.id}
+                            type="button"
+                            onClick={() => toggleNodeId(node.id, "edit")}
+                            className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition ${
+                              selected
+                                ? "border-emerald-400 bg-emerald-50 dark:border-emerald-600 dark:bg-emerald-900/20"
+                                : "border-zinc-200 bg-white hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-zinc-600"
+                            }`}
+                          >
+                            <div className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 transition ${
+                              selected
+                                ? "bg-emerald-500 text-white"
+                                : "border border-zinc-300 dark:border-zinc-600"
+                            }`}>
+                              {selected && <Check size={12} strokeWidth={3} />}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300 truncate">
+                                {node.nodeName}
+                              </p>
+                              {node.location && (
+                                <p className="text-[10px] text-zinc-400 truncate">{node.location}</p>
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="text-[10px] text-zinc-400 mt-1.5">
+                      เลือก {editForm.nodeIds.length} / {nodes.length} โรงเรือน
+                      {editForm.role === "admin" && " (Admin เห็นทุกโรงเรือนอยู่แล้ว)"}
+                    </p>
+                  </div>
+
                   <div className="flex gap-2 pt-1">
                     <button
                       onClick={() => handleEdit(user.id)}
@@ -333,7 +467,7 @@ export default function UsersPage() {
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
           <div className="absolute inset-0 bg-black/50" onClick={() => setShowAddModal(false)} />
-          <div className="relative w-full sm:max-w-md bg-white dark:bg-zinc-900 rounded-t-3xl sm:rounded-2xl p-6 pb-8 sm:pb-6 z-10 animate-[slideUp_0.3s_ease-out]">
+          <div className="relative w-full sm:max-w-md bg-white dark:bg-zinc-900 rounded-t-3xl sm:rounded-2xl p-6 pb-8 sm:pb-6 z-10 animate-[slideUp_0.3s_ease-out] max-h-[90vh] overflow-y-auto">
             {/* Handle bar (mobile) */}
             <div className="sm:hidden w-10 h-1 rounded-full bg-zinc-300 dark:bg-zinc-700 mx-auto mb-4" />
 
@@ -383,6 +517,56 @@ export default function UsersPage() {
                   <option value="admin">Admin</option>
                 </select>
               </div>
+
+              {/* Node Assignment for new user */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-xs text-zinc-500 dark:text-zinc-400">โรงเรือนที่เข้าถึงได้</label>
+                  <button
+                    type="button"
+                    onClick={() => selectAllNodes("add")}
+                    className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
+                  >
+                    {addForm.nodeIds.length === nodes.length ? "ยกเลิกทั้งหมด" : "เลือกทั้งหมด"}
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 gap-2">
+                  {nodes.map((node) => {
+                    const selected = addForm.nodeIds.includes(node.id);
+                    return (
+                      <button
+                        key={node.id}
+                        type="button"
+                        onClick={() => toggleNodeId(node.id, "add")}
+                        className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition ${
+                          selected
+                            ? "border-emerald-400 bg-emerald-50 dark:border-emerald-600 dark:bg-emerald-900/20"
+                            : "border-zinc-200 bg-white hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:border-zinc-600"
+                        }`}
+                      >
+                        <div className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 transition ${
+                          selected
+                            ? "bg-emerald-500 text-white"
+                            : "border border-zinc-300 dark:border-zinc-600"
+                        }`}>
+                          {selected && <Check size={12} strokeWidth={3} />}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300 truncate">
+                            {node.nodeName}
+                          </p>
+                          {node.location && (
+                            <p className="text-[10px] text-zinc-400 truncate">{node.location}</p>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[10px] text-zinc-400 mt-1.5">
+                  เลือก {addForm.nodeIds.length} / {nodes.length} โรงเรือน
+                </p>
+              </div>
             </div>
 
             <div className="flex gap-2 mt-5">
@@ -419,7 +603,7 @@ export default function UsersPage() {
               </div>
               <h3 className="text-base font-bold text-zinc-800 dark:text-zinc-100">ยืนยันการลบ</h3>
               <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-                ต้องการลบผู้ใช้ "{users.find((u) => u.id === deleteConfirmId)?.displayName}" หรือไม่?
+                ต้องการลบผู้ใช้ &ldquo;{users.find((u) => u.id === deleteConfirmId)?.displayName}&rdquo; หรือไม่?
               </p>
             </div>
 

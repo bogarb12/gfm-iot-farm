@@ -21,8 +21,22 @@ model User {
   calibrations       SensorCalibration[]
   confoundingEvents  ConfoundingEvent[]
   tariffUpdates      ElectricityTariff[]
+  userNodes          UserNode[]
 
   @@map("users")
+}
+
+// ─── User-Node Access (many-to-many) ────────────────
+model UserNode {
+  id     Int @id @default(autoincrement())
+  userId Int @map("user_id")
+  nodeId Int @map("node_id")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  node Node @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, nodeId])
+  @@map("user_nodes")
 }
 
 enum UserRole {
@@ -49,6 +63,7 @@ model Node {
   nodeProfile         NodeProfile?
   calibrations        SensorCalibration[]
   confoundingEvents   ConfoundingEvent[]
+  userNodes           UserNode[]
 
   @@map("nodes")
 }

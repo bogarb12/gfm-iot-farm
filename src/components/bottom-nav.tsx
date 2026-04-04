@@ -13,7 +13,7 @@ const TAB_ITEMS = [
     Icon: Home,
   },
   {
-    href: "/nodes/1",
+    href: "/nodes",
     label: "โรงเรือน",
     Icon: Building2,
   },

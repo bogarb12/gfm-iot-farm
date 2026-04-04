@@ -26,6 +26,7 @@ export async function GET(
       displayName: true,
       role: true,
       createdAt: true,
+      userNodes: { select: { nodeId: true } },
     },
   });
 
@@ -33,7 +34,11 @@ export async function GET(
     return Response.json({ error: "User not found" }, { status: 404 });
   }
 
-  return Response.json(user);
+  return Response.json({
+    ...user,
+    nodeIds: user.userNodes.map((un) => un.nodeId),
+    userNodes: undefined,
+  });
 }
 
 export async function PUT(
@@ -69,7 +74,7 @@ export async function PUT(
   }
 
   const body = await request.json();
-  const { displayName, role, lineToken } = body;
+  const { displayName, role, lineToken, nodeIds } = body;
 
   const data: Record<string, unknown> = {};
 
@@ -100,10 +105,44 @@ export async function PUT(
       displayName: true,
       role: true,
       createdAt: true,
+      userNodes: { select: { nodeId: true } },
     },
   });
 
-  return Response.json(user);
+  // Update node assignments if provided (admin only)
+  if (Array.isArray(nodeIds) && isAdmin) {
+    // Delete existing assignments
+    await prisma.userNode.deleteMany({ where: { userId } });
+    // Create new assignments
+    if (nodeIds.length > 0) {
+      await prisma.userNode.createMany({
+        data: nodeIds.map((nid: number) => ({ userId, nodeId: nid })),
+      });
+    }
+    // Re-fetch to get updated nodeIds
+    const updated = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        username: true,
+        displayName: true,
+        role: true,
+        createdAt: true,
+        userNodes: { select: { nodeId: true } },
+      },
+    });
+    return Response.json({
+      ...updated,
+      nodeIds: updated!.userNodes.map((un) => un.nodeId),
+      userNodes: undefined,
+    });
+  }
+
+  return Response.json({
+    ...user,
+    nodeIds: user.userNodes.map((un) => un.nodeId),
+    userNodes: undefined,
+  });
 }
 
 export async function DELETE(
